@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20T19:39:04+08:00",
+  "updatedAt": "2026-12-20T19:39:31+08:00",
   "topics": [
     {
       "slug": "custom-video",
@@ -41,7 +41,8 @@
       "resultUrl": "",
       "sourceUrl": "https://v.douyin.com/JeupHC_DNF0/",
       "urlZh": "",
-      "updatedAt": "2026-12-20T19:39:04+08:00",
+      "updatedAt": "2026-12-20T19:39:31+08:00",
+      "localVideo": "douyin-catch-the-light.mp4",
       "remakeStatus": "todo"
     },
     {
