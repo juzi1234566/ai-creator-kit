@@ -35,6 +35,7 @@ TOPIC_ZH_FALLBACK = {
     "untagged_other": "其他精选",
     "custom-video": "自建·视频灵感",
     "custom-image": "自建·图片风格",
+    "custom-remake": "自建·爆款复刻",
     "custom-craft": "自建·创作方法",
 }
 
@@ -1455,6 +1456,7 @@ function isSafeUrl(u) {
 }
 function kindZh(k) {
   if (k === 'image') return '图片';
+  if (k === 'remake') return '复刻';
   if (k === 'guide') return '创作';
   return '视频';
 }
@@ -1645,6 +1647,7 @@ function renderHeaderControls() {
     ['video', '视频'],
     ['image', '图片'],
   ];
+  if (DATA.remakes > 0) kindOpts.push(['remake', '复刻']);
   if (DATA.guides > 0) kindOpts.push(['guide', '创作']);
   const segKind = document.getElementById('seg-kind');
   segKind.innerHTML = '';
@@ -1834,6 +1837,11 @@ function renderMasonry(forceColCount) {
       wrap.appendChild(pill);
       card.addEventListener('mouseenter', () => scheduleHoverVideo(card, wrap, it));
       card.addEventListener('mouseleave', clearHoverVideo);
+    } else if (it.kind === 'remake') {
+      const pill = document.createElement('span');
+      pill.className = 'guide-pill';
+      pill.textContent = it.remakeStatus === 'done' ? '复刻 · 已反推' : '复刻 · 待拆解';
+      wrap.appendChild(pill);
     } else if (it.kind === 'guide' && it.thumb) {
       const pill = document.createElement('span');
       pill.className = 'guide-pill';
@@ -2430,6 +2438,7 @@ def build_gallery(muse_data: dict, thumb_map: dict[str, str], custom_data: dict)
         default_topic = {
             "video": "custom-video",
             "image": "custom-image",
+            "remake": "custom-remake",
             "guide": "custom-craft",
         }.get(kind, "custom-video")
         tslug = x.get("topicSlug") or default_topic
@@ -2463,6 +2472,7 @@ def build_gallery(muse_data: dict, thumb_map: dict[str, str], custom_data: dict)
             "w": w,
             "h": h,
             "mediaUrl": media_url,
+            "remakeStatus": (x.get("remakeStatus") or ("done" if pzh else "todo")) if kind == "remake" else "",
             "notes": notes,
             "promptZh": pzh,
             "promptEn": pen,
@@ -2540,6 +2550,7 @@ def build_gallery(muse_data: dict, thumb_map: dict[str, str], custom_data: dict)
         "total": len(records),
         "videos": sum(1 for r in records if r["kind"] == "video"),
         "images": sum(1 for r in records if r["kind"] == "image"),
+        "remakes": sum(1 for r in records if r["kind"] == "remake"),
         "guides": sum(1 for r in records if r["kind"] == "guide"),
         "customCount": sum(1 for r in records if r["source"] == "custom"),
         "topics": custom_topics + muse_topics,

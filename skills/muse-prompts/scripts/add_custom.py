@@ -16,16 +16,19 @@ RES_DIR = SKILL_ROOT / "resources"
 THUMBS_DIR = RES_DIR / "thumbs"
 CUSTOM_JSON = RES_DIR / "custom_prompts.json"
 SYNC_SCRIPT = Path(__file__).resolve().parent / "sync_repo.py"
+REMAKE_DIR = Path.home() / ".cache" / "ai-creator-kit" / "remake_refs"
 
 DEFAULT_TOPICS = [
     {"slug": "custom-video", "nameZh": "自建·视频灵感"},
     {"slug": "custom-image", "nameZh": "自建·图片风格"},
+    {"slug": "custom-remake", "nameZh": "自建·爆款复刻"},
     {"slug": "custom-craft", "nameZh": "自建·创作方法"},
 ]
 
 KIND_DEFAULT_TOPIC = {
     "video": "custom-video",
     "image": "custom-image",
+    "remake": "custom-remake",
     "guide": "custom-craft",
 }
 
@@ -65,7 +68,7 @@ def main() -> None:
     ap.add_argument("--slug", required=True, help="Unique slug (letters, digits, hyphens, underscores)")
     ap.add_argument("--title", required=True, help="Chinese title")
     ap.add_argument("--title-en", default="", help="Optional English title")
-    ap.add_argument("--kind", choices=["video", "image", "guide"], required=True, help="Entry kind")
+    ap.add_argument("--kind", choices=["video", "image", "remake", "guide"], required=True, help="Entry kind")
     ap.add_argument("--topic", default="", help="Topic slug (defaults by kind)")
     ap.add_argument("--topic-name", default="", help="Optional Chinese name for topic (adds/updates topic)")
     ap.add_argument("--ratio", default="", help="Aspect ratio e.g. 9:16, 16:9, 3:4, 1:1")
@@ -76,6 +79,8 @@ def main() -> None:
     ap.add_argument("--prompt-en", default="", help="Optional English prompt text")
     ap.add_argument("--notes", default="", help="Creation notes, insights, or step-by-step summary")
     ap.add_argument("--thumb", default="", help="Local cover image path (copied to resources/thumbs/)")
+    ap.add_argument("--local-video", default="", help="Local reference video path (stored privately in ~/.cache/ai-creator-kit/remake_refs/)")
+    ap.add_argument("--remake-status", choices=["todo", "done", ""], default="", help="Remake status for kind=remake")
     ap.add_argument("--media-url", default="", help="Direct playable MP4 URL or high-res image URL")
     ap.add_argument("--source-url", default="", help="Original reference post/page URL")
     ap.add_argument("--needs-ref", type=parse_bool, default=None, help="Explicit true/false for reference image requirement")
@@ -107,7 +112,8 @@ def main() -> None:
         else:
             data["topics"].append({"slug": topic_slug, "nameZh": args.topic_name.strip()})
     elif not any(t.get("slug") == topic_slug for t in data["topics"]):
-        data["topics"].append({"slug": topic_slug, "nameZh": topic_slug})
+        default_name = next((t["nameZh"] for t in DEFAULT_TOPICS if t["slug"] == topic_slug), topic_slug)
+        data["topics"].append({"slug": topic_slug, "nameZh": default_name})
 
     local_thumb = ""
     if existing_idx is not None:
@@ -135,6 +141,27 @@ def main() -> None:
     tags = [t.strip() for t in re.split(r"[,，]", args.tags) if t.strip()]
     prev = data["prompts"][existing_idx] if existing_idx is not None else {}
 
+    local_video = prev.get("localVideo") or "" if existing_idx is not None else ""
+    if args.local_video:
+        vsrc = Path(args.local_video).expanduser().resolve()
+        if not vsrc.exists() or not vsrc.is_file():
+            print(f"Local video file not found: {vsrc}", file=sys.stderr)
+            sys.exit(1)
+        vext = vsrc.suffix.lower()
+        if vext not in (".mp4", ".mov", ".m4v"):
+            print(f"Unsupported local video extension: {vext}", file=sys.stderr)
+            sys.exit(1)
+        out_vext = ".mov" if vext == ".mov" else ".mp4"
+        REMAKE_DIR.mkdir(parents=True, exist_ok=True)
+        for old_ext in (".mp4", ".mov"):
+            old_vp = REMAKE_DIR / f"{slug}{old_ext}"
+            if old_vp.exists() and old_ext != out_vext:
+                old_vp.unlink()
+        vdst = REMAKE_DIR / f"{slug}{out_vext}"
+        if vsrc != vdst.resolve():
+            shutil.copy2(vsrc, vdst)
+        local_video = vdst.name
+
     entry = {
         "slug": slug,
         "titleZh": args.title.strip(),
@@ -153,6 +180,13 @@ def main() -> None:
         "urlZh": prev.get("urlZh") or "",
         "updatedAt": now_iso(),
     }
+    if local_video:
+        entry["localVideo"] = local_video
+    if args.kind == "remake":
+        if args.remake_status:
+            entry["remakeStatus"] = args.remake_status
+        else:
+            entry["remakeStatus"] = "done" if entry["promptZh"] else (prev.get("remakeStatus") or "todo")
     if args.needs_ref is not None:
         entry["needsRef"] = args.needs_ref
     elif "needsRef" in prev:
@@ -170,6 +204,8 @@ def main() -> None:
     print(f"{action} custom entry '{slug}' -> {CUSTOM_JSON}")
     if local_thumb:
         print(f"  Thumbnail: {local_thumb}")
+    if local_video:
+        print(f"  Local video (private SSD): {REMAKE_DIR / local_video}")
 
     if not args.no_rebuild:
         subprocess.run([sys.executable, str(SYNC_SCRIPT), "--rebuild-only"], check=True)
