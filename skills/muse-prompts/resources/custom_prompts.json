@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20T17:04:43+08:00",
+  "updatedAt": "2026-12-20T19:39:04+08:00",
   "topics": [
     {
       "slug": "custom-video",
@@ -12,9 +12,38 @@
     {
       "slug": "custom-craft",
       "nameZh": "自建·创作方法"
+    },
+    {
+      "slug": "custom-remake",
+      "nameZh": "自建·爆款复刻"
     }
   ],
   "prompts": [
+    {
+      "slug": "douyin-catch-the-light",
+      "titleZh": "定格，接住这束光（转场变装）",
+      "titleEn": "",
+      "kind": "remake",
+      "topicSlug": "custom-remake",
+      "ratio": "9:16",
+      "modelName": "抖音爆款参考",
+      "tagsZh": [
+        "抖音爆款",
+        "定格",
+        "光束",
+        "转场",
+        "变装"
+      ],
+      "promptZh": "",
+      "promptEn": "",
+      "notes": "来源：抖音博主「摸鱼宝」（定格，接住这束光 #豆宝宝 #转场 #变装）。无原提示词，原片已存本机创作台，支持 0.5x 慢放拉片与反推复刻。",
+      "localThumb": "resources/thumbs/custom_douyin-catch-the-light.webp",
+      "resultUrl": "",
+      "sourceUrl": "https://v.douyin.com/JeupHC_DNF0/",
+      "urlZh": "",
+      "updatedAt": "2026-12-20T19:39:04+08:00",
+      "remakeStatus": "todo"
+    },
     {
       "slug": "sunset-overlook-30s-taiwanese-vlog",
       "titleZh": "暮色观景台30秒一镜到底（台湾腔互动）",
