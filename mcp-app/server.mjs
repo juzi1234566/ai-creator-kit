@@ -86,10 +86,179 @@ const SITE_URL = "https://juzi1234566.github.io/ai-prompt-gallery/";
 const APP_URI = "ui://ai-creator-kit/studio.html";
 const APP_MIME = "text/html;profile=mcp-app";
 const CACHE_DIR = path.join(os.homedir(), ".cache", "ai-creator-kit", "videos");
+const UPDATE_CACHE_FILE = path.join(os.homedir(), ".cache", "ai-creator-kit", "last-update-check.json");
+const AUTO_UPDATE_INTERVAL_MS = 15 * 60 * 1000; // 15 min throttle
+const ORIGIN_REPO_RE = /github\.com[:/]juzi1234566\/ai-creator-kit(?:\.git)?$/i;
 const MAX_CACHE_BYTES = 1.5 * 1024 * 1024 * 1024; // 1.5 GB LRU cap
 const MAX_BG_PREFETCH_BYTES = 35 * 1024 * 1024; // skip >35MB files in bg queue
 const MEDIA_TOKEN = crypto.randomBytes(12).toString("hex");
 fs.mkdirSync(CACHE_DIR, { recursive: true });
+
+let pluginUpdateState = {
+  ok: true,
+  status: "idle",
+  summary: "已通过 git clone 安装时，启动会自动检查 GitHub 更新（每 15 分钟最多一次）",
+  checkedAt: null,
+  needsRestart: false,
+  changedFiles: [],
+};
+
+async function isInstalledGitPlugin() {
+  if (!fs.existsSync(path.join(PLUGIN_ROOT, ".git"))) return false;
+  const normalizedRoot = PLUGIN_ROOT.split(path.sep).join("/");
+  if (!normalizedRoot.includes("/.gemini/config/plugins/") && !normalizedRoot.includes("/.agents/plugins/")) {
+    return false;
+  }
+  try {
+    const { stdout } = await execFileAsync("git", ["remote", "get-url", "origin"], {
+      cwd: PLUGIN_ROOT,
+      timeout: 5000,
+    });
+    return ORIGIN_REPO_RE.test(stdout.trim());
+  } catch {
+    return false;
+  }
+}
+
+function readLastUpdateCheck() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(UPDATE_CACHE_FILE, "utf-8"));
+    return typeof raw?.ts === "number" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastUpdateCheck(payload) {
+  try {
+    fs.mkdirSync(path.dirname(UPDATE_CACHE_FILE), { recursive: true });
+    fs.writeFileSync(UPDATE_CACHE_FILE, JSON.stringify({ ...payload, ts: Date.now() }, null, 2), "utf-8");
+  } catch {}
+}
+
+async function checkAndPullPluginUpdate({ force = false } = {}) {
+  const checkedAt = new Date().toISOString();
+  if (process.env.AI_CREATOR_KIT_NO_AUTO_UPDATE === "1" && !force) {
+    pluginUpdateState = {
+      ok: true,
+      status: "disabled",
+      summary: "已通过环境变量 AI_CREATOR_KIT_NO_AUTO_UPDATE=1 关闭自动更新",
+      checkedAt,
+      needsRestart: false,
+      changedFiles: [],
+    };
+    return pluginUpdateState;
+  }
+
+  const eligible = await isInstalledGitPlugin();
+  if (!eligible) {
+    pluginUpdateState = {
+      ok: true,
+      status: "not_git",
+      summary: "当前非 git clone 安装，无法自动拉取（可用 git clone 安装以开启自动更新）",
+      checkedAt,
+      needsRestart: false,
+      changedFiles: [],
+    };
+    return pluginUpdateState;
+  }
+
+  if (!force) {
+    const last = readLastUpdateCheck();
+    if (last && Date.now() - last.ts < AUTO_UPDATE_INTERVAL_MS) {
+      if (last.summary && pluginUpdateState.status === "idle") {
+        pluginUpdateState = {
+          ok: true,
+          status: last.status || "throttled",
+          summary: last.summary,
+          checkedAt: new Date(last.ts).toISOString(),
+          needsRestart: Boolean(last.needsRestart),
+          changedFiles: Array.isArray(last.changedFiles) ? last.changedFiles : [],
+        };
+      }
+      return { ...pluginUpdateState, throttled: true };
+    }
+  }
+
+  try {
+    const stRes = await execFileAsync("git", ["status", "--porcelain"], {
+      cwd: PLUGIN_ROOT,
+      timeout: 8000,
+    });
+    if (stRes.stdout.trim()) {
+      pluginUpdateState = {
+        ok: true,
+        status: "dirty",
+        summary: "检测到本地有未提交改动（如自建灵感），已跳过自动拉取以免覆盖",
+        checkedAt,
+        needsRestart: false,
+        changedFiles: [],
+      };
+      return pluginUpdateState;
+    }
+
+    await execFileAsync("git", ["fetch", "--quiet", "origin", "main"], {
+      cwd: PLUGIN_ROOT,
+      timeout: 12000,
+    });
+    const headRes = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: PLUGIN_ROOT, timeout: 5000 });
+    const remoteRes = await execFileAsync("git", ["rev-parse", "origin/main"], { cwd: PLUGIN_ROOT, timeout: 5000 });
+    const fromSha = headRes.stdout.trim();
+    const toSha = remoteRes.stdout.trim();
+
+    if (fromSha === toSha) {
+      pluginUpdateState = {
+        ok: true,
+        status: "up_to_date",
+        summary: "已是最新版本（自动拉取已开启）",
+        checkedAt,
+        from: fromSha.slice(0, 7),
+        to: toSha.slice(0, 7),
+        needsRestart: false,
+        changedFiles: [],
+      };
+      writeLastUpdateCheck(pluginUpdateState);
+      return pluginUpdateState;
+    }
+
+    const diffRes = await execFileAsync("git", ["diff", "--name-only", `${fromSha}..${toSha}`], {
+      cwd: PLUGIN_ROOT,
+      timeout: 8000,
+    });
+    const changedFiles = diffRes.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+
+    await execFileAsync("git", ["pull", "--ff-only", "origin", "main"], {
+      cwd: PLUGIN_ROOT,
+      timeout: 15000,
+    });
+
+    const needsRestart = changedFiles.some((f) => f.includes("server.bundle.mjs"));
+    pluginUpdateState = {
+      ok: true,
+      status: "updated",
+      from: fromSha.slice(0, 7),
+      to: toSha.slice(0, 7),
+      changedFiles,
+      needsRestart,
+      checkedAt,
+      summary: needsRestart
+        ? `已拉取最新版本（${fromSha.slice(0, 7)} → ${toSha.slice(0, 7)}，重启 Antigravity 后工作台后端生效，词库/Skill 已立即生效）`
+        : `已自动拉取最新版本并立即生效（${fromSha.slice(0, 7)} → ${toSha.slice(0, 7)}，更新 ${changedFiles.length} 个文件）`,
+    };
+    writeLastUpdateCheck(pluginUpdateState);
+    return pluginUpdateState;
+  } catch (err) {
+    pluginUpdateState = {
+      ok: false,
+      status: "error",
+      summary: `检查更新失败：${(err.stderr || err.message || "网络或 Git 异常").trim().slice(0, 140)}`,
+      checkedAt,
+      needsRestart: false,
+      changedFiles: [],
+    };
+    return pluginUpdateState;
+  }
+}
 
 let MEDIA_ORIGIN = "http://127.0.0.1:0";
 const APP_META = {
@@ -871,11 +1040,12 @@ function getStudioMeta() {
   const customCount = (customData.prompts || []).length;
   return {
     pluginName: pluginJson.displayName || "AI 创作套件",
-    version: pluginJson.version || "1.3.1",
+    version: pluginJson.version || "1.3.2",
     siteUrl: SITE_URL,
     museCount,
     customCount,
     totalCount: museCount + customCount,
+    pluginUpdate: pluginUpdateState,
     skills: [
       {
         id: "muse-prompts",
@@ -914,7 +1084,7 @@ function getStudioMeta() {
 
 const server = new McpServer({
   name: "ai-creator-kit-studio",
-  version: "1.3.1",
+  version: "1.3.2",
 });
 
 server.registerResource(
@@ -1237,5 +1407,33 @@ server.registerTool(
   },
 );
 
+server.registerTool(
+  "app_check_plugin_update",
+  {
+    title: "Check and pull plugin updates from GitHub (app only)",
+    description: "Safely checks juzi1234566/ai-creator-kit and runs git pull --ff-only when clean and behind.",
+    inputSchema: {
+      force: z.boolean().optional(),
+    },
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async ({ force = true } = {}) => {
+    const res = await checkAndPullPluginUpdate({ force });
+    return {
+      isError: !res.ok && res.status === "error",
+      content: [{ type: "text", text: res.summary }],
+      structuredContent: res,
+    };
+  },
+);
+
 const transport = new StdioServerTransport();
 await server.connect(transport);
+
+// Non-blocking background update check (throttled to 15 min, clean git clone installs only)
+const startupUpdateTimer = setTimeout(() => {
+  checkAndPullPluginUpdate({ force: false }).catch(() => {});
+}, 2500);
+if (typeof startupUpdateTimer.unref === "function") {
+  startupUpdateTimer.unref();
+}

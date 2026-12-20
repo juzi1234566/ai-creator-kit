@@ -36781,10 +36781,165 @@ var SITE_URL = "https://juzi1234566.github.io/ai-prompt-gallery/";
 var APP_URI = "ui://ai-creator-kit/studio.html";
 var APP_MIME = "text/html;profile=mcp-app";
 var CACHE_DIR = path.join(os.homedir(), ".cache", "ai-creator-kit", "videos");
+var UPDATE_CACHE_FILE = path.join(os.homedir(), ".cache", "ai-creator-kit", "last-update-check.json");
+var AUTO_UPDATE_INTERVAL_MS = 15 * 60 * 1e3;
+var ORIGIN_REPO_RE = /github\.com[:/]juzi1234566\/ai-creator-kit(?:\.git)?$/i;
 var MAX_CACHE_BYTES = 1.5 * 1024 * 1024 * 1024;
 var MAX_BG_PREFETCH_BYTES = 35 * 1024 * 1024;
 var MEDIA_TOKEN = crypto.randomBytes(12).toString("hex");
 fs.mkdirSync(CACHE_DIR, { recursive: true });
+var pluginUpdateState = {
+  ok: true,
+  status: "idle",
+  summary: "\u5DF2\u901A\u8FC7 git clone \u5B89\u88C5\u65F6\uFF0C\u542F\u52A8\u4F1A\u81EA\u52A8\u68C0\u67E5 GitHub \u66F4\u65B0\uFF08\u6BCF 15 \u5206\u949F\u6700\u591A\u4E00\u6B21\uFF09",
+  checkedAt: null,
+  needsRestart: false,
+  changedFiles: []
+};
+async function isInstalledGitPlugin() {
+  if (!fs.existsSync(path.join(PLUGIN_ROOT, ".git"))) return false;
+  const normalizedRoot = PLUGIN_ROOT.split(path.sep).join("/");
+  if (!normalizedRoot.includes("/.gemini/config/plugins/") && !normalizedRoot.includes("/.agents/plugins/")) {
+    return false;
+  }
+  try {
+    const { stdout } = await execFileAsync("git", ["remote", "get-url", "origin"], {
+      cwd: PLUGIN_ROOT,
+      timeout: 5e3
+    });
+    return ORIGIN_REPO_RE.test(stdout.trim());
+  } catch {
+    return false;
+  }
+}
+function readLastUpdateCheck() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(UPDATE_CACHE_FILE, "utf-8"));
+    return typeof raw?.ts === "number" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+function writeLastUpdateCheck(payload) {
+  try {
+    fs.mkdirSync(path.dirname(UPDATE_CACHE_FILE), { recursive: true });
+    fs.writeFileSync(UPDATE_CACHE_FILE, JSON.stringify({ ...payload, ts: Date.now() }, null, 2), "utf-8");
+  } catch {
+  }
+}
+async function checkAndPullPluginUpdate({ force = false } = {}) {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  if (process.env.AI_CREATOR_KIT_NO_AUTO_UPDATE === "1" && !force) {
+    pluginUpdateState = {
+      ok: true,
+      status: "disabled",
+      summary: "\u5DF2\u901A\u8FC7\u73AF\u5883\u53D8\u91CF AI_CREATOR_KIT_NO_AUTO_UPDATE=1 \u5173\u95ED\u81EA\u52A8\u66F4\u65B0",
+      checkedAt,
+      needsRestart: false,
+      changedFiles: []
+    };
+    return pluginUpdateState;
+  }
+  const eligible = await isInstalledGitPlugin();
+  if (!eligible) {
+    pluginUpdateState = {
+      ok: true,
+      status: "not_git",
+      summary: "\u5F53\u524D\u975E git clone \u5B89\u88C5\uFF0C\u65E0\u6CD5\u81EA\u52A8\u62C9\u53D6\uFF08\u53EF\u7528 git clone \u5B89\u88C5\u4EE5\u5F00\u542F\u81EA\u52A8\u66F4\u65B0\uFF09",
+      checkedAt,
+      needsRestart: false,
+      changedFiles: []
+    };
+    return pluginUpdateState;
+  }
+  if (!force) {
+    const last = readLastUpdateCheck();
+    if (last && Date.now() - last.ts < AUTO_UPDATE_INTERVAL_MS) {
+      if (last.summary && pluginUpdateState.status === "idle") {
+        pluginUpdateState = {
+          ok: true,
+          status: last.status || "throttled",
+          summary: last.summary,
+          checkedAt: new Date(last.ts).toISOString(),
+          needsRestart: Boolean(last.needsRestart),
+          changedFiles: Array.isArray(last.changedFiles) ? last.changedFiles : []
+        };
+      }
+      return { ...pluginUpdateState, throttled: true };
+    }
+  }
+  try {
+    const stRes = await execFileAsync("git", ["status", "--porcelain"], {
+      cwd: PLUGIN_ROOT,
+      timeout: 8e3
+    });
+    if (stRes.stdout.trim()) {
+      pluginUpdateState = {
+        ok: true,
+        status: "dirty",
+        summary: "\u68C0\u6D4B\u5230\u672C\u5730\u6709\u672A\u63D0\u4EA4\u6539\u52A8\uFF08\u5982\u81EA\u5EFA\u7075\u611F\uFF09\uFF0C\u5DF2\u8DF3\u8FC7\u81EA\u52A8\u62C9\u53D6\u4EE5\u514D\u8986\u76D6",
+        checkedAt,
+        needsRestart: false,
+        changedFiles: []
+      };
+      return pluginUpdateState;
+    }
+    await execFileAsync("git", ["fetch", "--quiet", "origin", "main"], {
+      cwd: PLUGIN_ROOT,
+      timeout: 12e3
+    });
+    const headRes = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: PLUGIN_ROOT, timeout: 5e3 });
+    const remoteRes = await execFileAsync("git", ["rev-parse", "origin/main"], { cwd: PLUGIN_ROOT, timeout: 5e3 });
+    const fromSha = headRes.stdout.trim();
+    const toSha = remoteRes.stdout.trim();
+    if (fromSha === toSha) {
+      pluginUpdateState = {
+        ok: true,
+        status: "up_to_date",
+        summary: "\u5DF2\u662F\u6700\u65B0\u7248\u672C\uFF08\u81EA\u52A8\u62C9\u53D6\u5DF2\u5F00\u542F\uFF09",
+        checkedAt,
+        from: fromSha.slice(0, 7),
+        to: toSha.slice(0, 7),
+        needsRestart: false,
+        changedFiles: []
+      };
+      writeLastUpdateCheck(pluginUpdateState);
+      return pluginUpdateState;
+    }
+    const diffRes = await execFileAsync("git", ["diff", "--name-only", `${fromSha}..${toSha}`], {
+      cwd: PLUGIN_ROOT,
+      timeout: 8e3
+    });
+    const changedFiles = diffRes.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    await execFileAsync("git", ["pull", "--ff-only", "origin", "main"], {
+      cwd: PLUGIN_ROOT,
+      timeout: 15e3
+    });
+    const needsRestart = changedFiles.some((f) => f.includes("server.bundle.mjs"));
+    pluginUpdateState = {
+      ok: true,
+      status: "updated",
+      from: fromSha.slice(0, 7),
+      to: toSha.slice(0, 7),
+      changedFiles,
+      needsRestart,
+      checkedAt,
+      summary: needsRestart ? `\u5DF2\u62C9\u53D6\u6700\u65B0\u7248\u672C\uFF08${fromSha.slice(0, 7)} \u2192 ${toSha.slice(0, 7)}\uFF0C\u91CD\u542F Antigravity \u540E\u5DE5\u4F5C\u53F0\u540E\u7AEF\u751F\u6548\uFF0C\u8BCD\u5E93/Skill \u5DF2\u7ACB\u5373\u751F\u6548\uFF09` : `\u5DF2\u81EA\u52A8\u62C9\u53D6\u6700\u65B0\u7248\u672C\u5E76\u7ACB\u5373\u751F\u6548\uFF08${fromSha.slice(0, 7)} \u2192 ${toSha.slice(0, 7)}\uFF0C\u66F4\u65B0 ${changedFiles.length} \u4E2A\u6587\u4EF6\uFF09`
+    };
+    writeLastUpdateCheck(pluginUpdateState);
+    return pluginUpdateState;
+  } catch (err) {
+    pluginUpdateState = {
+      ok: false,
+      status: "error",
+      summary: `\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A${(err.stderr || err.message || "\u7F51\u7EDC\u6216 Git \u5F02\u5E38").trim().slice(0, 140)}`,
+      checkedAt,
+      needsRestart: false,
+      changedFiles: []
+    };
+    return pluginUpdateState;
+  }
+}
 var MEDIA_ORIGIN = "http://127.0.0.1:0";
 var APP_META = {
   ui: {
@@ -37550,11 +37705,12 @@ function getStudioMeta() {
   const customCount = (customData.prompts || []).length;
   return {
     pluginName: pluginJson.displayName || "AI \u521B\u4F5C\u5957\u4EF6",
-    version: pluginJson.version || "1.3.1",
+    version: pluginJson.version || "1.3.2",
     siteUrl: SITE_URL,
     museCount,
     customCount,
     totalCount: museCount + customCount,
+    pluginUpdate: pluginUpdateState,
     skills: [
       {
         id: "muse-prompts",
@@ -37592,7 +37748,7 @@ function getStudioMeta() {
 }
 var server = new McpServer({
   name: "ai-creator-kit-studio",
-  version: "1.3.1"
+  version: "1.3.2"
 });
 server.registerResource(
   "creator-studio-ui",
@@ -37904,5 +38060,31 @@ server.registerTool(
     };
   }
 );
+server.registerTool(
+  "app_check_plugin_update",
+  {
+    title: "Check and pull plugin updates from GitHub (app only)",
+    description: "Safely checks juzi1234566/ai-creator-kit and runs git pull --ff-only when clean and behind.",
+    inputSchema: {
+      force: external_exports.boolean().optional()
+    },
+    _meta: { ui: { visibility: ["app"] } }
+  },
+  async ({ force = true } = {}) => {
+    const res = await checkAndPullPluginUpdate({ force });
+    return {
+      isError: !res.ok && res.status === "error",
+      content: [{ type: "text", text: res.summary }],
+      structuredContent: res
+    };
+  }
+);
 var transport = new StdioServerTransport();
 await server.connect(transport);
+var startupUpdateTimer = setTimeout(() => {
+  checkAndPullPluginUpdate({ force: false }).catch(() => {
+  });
+}, 2500);
+if (typeof startupUpdateTimer.unref === "function") {
+  startupUpdateTimer.unref();
+}

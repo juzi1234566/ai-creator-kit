@@ -1,25 +1,33 @@
-# AI 创作套件（`ai-creator-kit`）v1.3.1
+# AI 创作套件（`ai-creator-kit`）v1.3.2
 
-面向自媒体全链路创作与发布的四合一 Antigravity 插件，自带 **Antigravity 原生图形工作台**（左侧栏全屏入口 + 对话右侧 `+` 辅助栏入口，自适应浅/深双主题 + 本机 SSD 视频缓存加速），整合 **「样片库 + 手艺层 + 工具层 + 发布层」** 四大模块。
+面向自媒体全链路创作与发布的四合一 Antigravity 插件，自带 **Antigravity 原生图形工作台**（左侧栏全屏入口 + 对话右侧 `+` 辅助栏入口，自适应浅/深双主题 + 本机 SSD 视频缓存加速），整合 **「样片库 + 手艺层 + 工具层 + 发布层」** 四大模块，**内置安全自动更新**。
 
-## 安装方式（一键安装 & 随时更新）
+## 安装方式（一键安装 & 自动更新）
 
-### 方式一：Antigravity App 对话口令（最简单）
+### 方式一：Antigravity App 对话口令（最推荐，自动开启更新）
 直接把下面这句话发给 Antigravity：
-> 帮我把 GitHub 仓库 `https://github.com/juzi1234566/ai-creator-kit` 安装为全局 Antigravity 插件（放到 `~/.gemini/config/plugins/ai-creator-kit`），校验通过后告诉我怎么打开。
+> 帮我执行 `git clone https://github.com/juzi1234566/ai-creator-kit ~/.gemini/config/plugins/ai-creator-kit` 把 AI 创作套件安装为全局 Antigravity 插件（若目录已存在且不是 git 仓库先备份再替换），校验通过后告诉我怎么打开。
 
-### 方式二：命令行安装（`agy` CLI）
+### 方式二：命令行直接克隆（推荐，支持自动更新）
+```bash
+git clone https://github.com/juzi1234566/ai-creator-kit ~/.gemini/config/plugins/ai-creator-kit
+```
+
+### 方式三：`agy` CLI 安装（静态拷贝，不含自动拉取）
 ```bash
 agy plugin install https://github.com/juzi1234566/ai-creator-kit
 ```
 
-### 更新到最新版
-对 Antigravity 说：
-> 帮我把全局插件 `ai-creator-kit` 更新到 `https://github.com/juzi1234566/ai-creator-kit` 的最新版本（如 `custom_prompts.json` 有我的自建内容先保留合并）。
+## 自动更新机制
+- 通过 `git clone` 安装到 `~/.gemini/config/plugins/ai-creator-kit` 后，工作台每次启动都会在后台**无感检查 GitHub 更新**（节流为每 15 分钟最多一次，不阻塞启动）。
+- **绝对不覆盖本地修改**：仅在工作区干净（`git status --porcelain` 为空）时才执行 `git pull --ff-only`；如果你在本地新增了自建灵感等未提交改动，会自动跳过以免覆盖。
+- **手动触发**：打开插件工作台 → **「管理与扩容」** → **「插件自动更新（GitHub 同步）」** → 点 **「立即检查并拉取更新」**。
+- **生效方式**：词库、缩略图、Skill 更新拉取后**立即生效**；若后端 `server.bundle.mjs` 有变动，重启一次 Antigravity 即可生效。
+- **关闭自动检查**：设置环境变量 `AI_CREATOR_KIT_NO_AUTO_UPDATE=1`。
 
 ### 环境前提
 - **必选**：Node.js 18+（已预打包零依赖 `mcp-app/dist/server.bundle.mjs`，无需 `npm install`）。
-- **可选**：Python 3（仅用于脚本添加自建灵感、同步上游词库与多平台封面自动裁切；`make_covers.py` 使用 macOS 原生 Swift）。
+- **可选**：Git（用于 `git clone` 安装与自动拉取更新）、Python 3（仅用于脚本添加自建灵感、同步上游词库与多平台封面自动裁切；`make_covers.py` 使用 macOS 原生 Swift）。
 
 ## 怎么打开可视化界面
 1. **左侧栏常驻入口**：点击左上角侧栏里的 **「AI 创作套件」**，全屏打开 5 标签页工作台。
@@ -30,7 +38,7 @@ agy plugin install https://github.com/juzi1234566/ai-creator-kit
 - **写实手艺**：禁词红绿对照 + 点选式中文拼词器（6 套场景 + 5 套光影机位补丁）+ 10 秒后期参数与 5 项废片自检。
 - **MJ V9 速查**：顶部 5 槽位权力分配、提示词减法铁律与生图后常用精修/视频避坑。
 - **多平台发布**：小红书 / 抖音 / B 站 / 微信视频号 / X / 公众号的封面硬尺寸、安全区红线、爆款标题简介公式与一键发对话备料。
-- **管理与扩容**：查看 4 个核心 Skill、填表直接新增「自建灵感」、重建本地画廊或同步上游 Muse 词库。
+- **管理与扩容**：查看 4 个核心 Skill、填表直接新增「自建灵感」、重建本地画廊或同步上游 Muse 词库、手动检查并拉取插件更新。
 
 ## 当前包含的 4 个核心子 Skill
 

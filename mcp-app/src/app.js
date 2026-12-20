@@ -829,7 +829,7 @@ function logoSvgNode() {
   return wrap;
 }
 
-const app = new App({ name: "AI 创作套件", version: "1.3.1" }, {});
+const app = new App({ name: "AI 创作套件", version: "1.3.2" }, {});
 
 const state = {
   tab: "gallery",
@@ -865,6 +865,8 @@ const state = {
   publishLog: "",
   cacheBusy: false,
   cacheLog: "",
+  updateBusy: false,
+  updateLog: "",
   formMsg: "",
   formErr: false,
   toast: "",
@@ -1534,7 +1536,7 @@ function renderManageTab() {
 
   return el("div", {}, [
     el("div", { class: "ck-section" }, [
-      el("h3", { text: `插件核心模块（四合一 · v${state.meta?.version || "1.3.1"}）` }),
+      el("h3", { text: `插件核心模块（四合一 · v${state.meta?.version || "1.3.2"}）` }),
       el("div", { class: "ck-grid-3" }, skills.map((s) => el("div", { class: "ck-skill-card" }, [
         el("div", { class: "ck-skill-layer", text: s.layer }),
         el("div", { class: "ck-skill-name", text: s.name }),
@@ -1648,6 +1650,43 @@ function renderManageTab() {
         el("button", { class: "ck-btn", text: "打开线上画廊 ↗", onclick: () => safeOpenUrl(state.siteUrl) }),
       ]),
       state.publishLog ? el("div", { class: "ck-log", text: state.publishLog }) : null,
+    ]),
+
+    el("div", { class: "ck-section" }, [
+      el("h3", { text: "插件自动更新（GitHub 同步）" }),
+      el("div", {
+        class: `ck-note ${state.meta?.pluginUpdate?.status === "updated" ? "ok" : state.meta?.pluginUpdate?.status === "error" || state.meta?.pluginUpdate?.status === "dirty" ? "warn" : "info"}`,
+        style: "margin-bottom:10px;",
+        text: state.meta?.pluginUpdate?.summary || "已通过 git clone 安装时，启动会自动检查更新",
+      }),
+      el("div", { class: "ck-actions" }, [
+        el("button", {
+          class: "ck-btn primary",
+          disabled: state.updateBusy,
+          text: state.updateBusy ? "检查中…" : "立即检查并拉取更新",
+          onclick: async () => {
+            state.updateBusy = true;
+            state.updateLog = "正在向 GitHub 检查最新版本…";
+            render();
+            try {
+              const res = await app.callServerTool({
+                name: "app_check_plugin_update",
+                arguments: { force: true },
+              });
+              const sc = res?.structuredContent;
+              state.updateLog = sc?.summary || res?.content?.[0]?.text || "检查完成。";
+              await loadAllData();
+              showToast(sc?.status === "updated" ? "已拉取最新版" : "更新检查完成");
+            } catch (err) {
+              state.updateLog = `检查更新异常：${err.message}`;
+            } finally {
+              state.updateBusy = false;
+              render();
+            }
+          },
+        }),
+      ]),
+      state.updateLog ? el("div", { class: "ck-log", text: state.updateLog }) : null,
     ]),
   ]);
 }
