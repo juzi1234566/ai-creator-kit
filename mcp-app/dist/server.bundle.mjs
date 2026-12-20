@@ -37321,6 +37321,16 @@ var mediaServer = http.createServer(async (req, res) => {
       res.end();
       return;
     }
+    if (reqUrl.pathname === "/inbox-thumb") {
+      if (reqUrl.searchParams.get("token") !== MEDIA_TOKEN) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+      const targetUrl = reqUrl.searchParams.get("u") || "";
+      await handleInboxThumbProxy(req, res, targetUrl);
+      return;
+    }
     const parts = reqUrl.pathname.split("/").filter(Boolean);
     if (parts.length !== 4 || parts[0] !== "m" || parts[1] !== MEDIA_TOKEN) {
       res.writeHead(404, { "Content-Type": "text/plain" });
@@ -37705,11 +37715,12 @@ function getStudioMeta() {
   const customCount = (customData.prompts || []).length;
   return {
     pluginName: pluginJson.displayName || "AI \u521B\u4F5C\u5957\u4EF6",
-    version: pluginJson.version || "1.3.2",
+    version: pluginJson.version || "1.4.0",
     siteUrl: SITE_URL,
     museCount,
     customCount,
     totalCount: museCount + customCount,
+    inboxConfigured: readInboxConfig().configured,
     pluginUpdate: pluginUpdateState,
     skills: [
       {
@@ -37746,9 +37757,269 @@ function getStudioMeta() {
     publishSpecs: PUBLISH_SPECS
   };
 }
+var INBOX_CONFIG_PATH = path.join(os.homedir(), ".config", "ai-creator-kit", "inbox.json");
+var LOCAL_INBOX_PATH = path.join(os.homedir(), ".cache", "ai-creator-kit", "local-inbox.json");
+var INBOX_WORKER_PY = path.join(os.homedir(), ".local", "share", "ai-creator-kit-sync", "inbox_worker.py");
+function readInboxConfig() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(INBOX_CONFIG_PATH, "utf-8"));
+    const workerUrl = String(raw?.workerUrl || "").trim().replace(/\/+$/, "");
+    const token = String(raw?.token || "").trim();
+    if (workerUrl && token && /^https:\/\//i.test(workerUrl)) {
+      return { configured: true, workerUrl, token };
+    }
+  } catch {
+  }
+  return { configured: false, workerUrl: "", token: "" };
+}
+function writeInboxConfig(workerUrl, token) {
+  const cleanUrl = String(workerUrl || "").trim().replace(/\/+$/, "");
+  const cleanTok = String(token || "").trim();
+  if (!/^https:\/\//i.test(cleanUrl)) throw new Error("Worker \u5730\u5740\u5FC5\u987B\u4EE5 https:// \u5F00\u5934");
+  if (!cleanTok) throw new Error("\u8BBF\u95EE\u53E3\u4EE4\u4E0D\u80FD\u4E3A\u7A7A");
+  fs.mkdirSync(path.dirname(INBOX_CONFIG_PATH), { recursive: true, mode: 448 });
+  fs.writeFileSync(
+    INBOX_CONFIG_PATH,
+    JSON.stringify({ workerUrl: cleanUrl, token: cleanTok, enableAiSummary: true, dailyAiLimit: 20 }, null, 2) + "\n",
+    { encoding: "utf-8", mode: 384 }
+  );
+  try {
+    fs.chmodSync(INBOX_CONFIG_PATH, 384);
+  } catch {
+  }
+  return { configured: true, workerUrl: cleanUrl, token: cleanTok };
+}
+function isBlockedThumbHost(hostname3) {
+  const h = String(hostname3 || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (!h || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true;
+  if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.|100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\.)/.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(h)) return true;
+  if (h === "::1" || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80")) return true;
+  return false;
+}
+function wrapInboxThumbUrl(rawThumb) {
+  const u = String(rawThumb || "").trim();
+  if (!/^https:\/\//i.test(u)) return "";
+  return `${MEDIA_ORIGIN}/inbox-thumb?token=${MEDIA_TOKEN}&u=${encodeURIComponent(u)}`;
+}
+async function handleInboxThumbProxy(req, res, targetUrlStr) {
+  let parsed;
+  try {
+    parsed = new URL(targetUrlStr);
+  } catch {
+    res.writeHead(400);
+    res.end("Bad URL");
+    return;
+  }
+  if (parsed.protocol !== "https:" || isBlockedThumbHost(parsed.hostname)) {
+    res.writeHead(403);
+    res.end("Forbidden URL");
+    return;
+  }
+  const upstream = await fetch(parsed.toString(), {
+    headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0 Safari/537.36" },
+    redirect: "follow",
+    signal: AbortSignal.timeout(1e4)
+  });
+  if (!upstream.ok) {
+    res.writeHead(upstream.status);
+    res.end();
+    return;
+  }
+  const finalHost = (() => {
+    try {
+      return new URL(upstream.url).hostname;
+    } catch {
+      return "";
+    }
+  })();
+  if (finalHost && isBlockedThumbHost(finalHost)) {
+    res.writeHead(403);
+    res.end("Forbidden redirect");
+    return;
+  }
+  const ct = upstream.headers.get("content-type") || "image/jpeg";
+  if (!ct.toLowerCase().startsWith("image/")) {
+    res.writeHead(415);
+    res.end("Not an image");
+    return;
+  }
+  const ab = await upstream.arrayBuffer();
+  if (ab.byteLength > 10 * 1024 * 1024) {
+    res.writeHead(413);
+    res.end("Image too large");
+    return;
+  }
+  res.writeHead(200, {
+    "Content-Type": ct,
+    "Cache-Control": "private, max-age=3600",
+    ...commonMediaHeaders
+  });
+  res.end(Buffer.from(ab));
+}
+function readLocalInbox() {
+  try {
+    const arr = JSON.parse(fs.readFileSync(LOCAL_INBOX_PATH, "utf-8"));
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+function writeLocalInbox(items) {
+  fs.mkdirSync(path.dirname(LOCAL_INBOX_PATH), { recursive: true });
+  fs.writeFileSync(LOCAL_INBOX_PATH, JSON.stringify(items.slice(0, 300), null, 2) + "\n", "utf-8");
+}
+function computeInboxCounts(items) {
+  const counts = { pending: 0, ready: 0, approved: 0, rejected: 0, unread: 0 };
+  for (const it of items) {
+    if (counts[it.status] !== void 0) counts[it.status] += 1;
+  }
+  counts.unread = counts.pending + counts.ready;
+  return counts;
+}
+function extractFirstUrl(text) {
+  const m = String(text || "").match(/https?:\/\/[^\s"'<>，。；、）】]+/i);
+  return m ? m[0].replace(/[.,;!?)）\]】]+$/, "") : "";
+}
+function detectPlatform(urlStr, rawText = "") {
+  const u = (urlStr || "").toLowerCase();
+  const r = (rawText || "").toLowerCase();
+  if (u.includes("x.com/") || u.includes("twitter.com/")) return "x";
+  if (u.includes("douyin.com") || u.includes("iesdouyin.com") || r.includes("\u6296\u97F3")) return "douyin";
+  if (u.includes("xiaohongshu.com") || u.includes("xhslink.com") || r.includes("\u5C0F\u7EA2\u4E66")) return "xiaohongshu";
+  if (u.includes("bilibili.com") || u.includes("b23.tv")) return "bilibili";
+  return "web";
+}
+function cleanDouyinShare(text) {
+  return String(text || "").replace(/https?:\/\/\S+/gi, "").replace(/^\d+\.\d+\s*复制打开抖音[，,]?看看/i, "").replace(/打开抖音.*$/i, "").replace(/\s+/g, " ").trim();
+}
+async function enrichXLocal(urlStr) {
+  const m = urlStr.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]+)\/status\/(\d+)/i);
+  if (!m) return null;
+  const [, user, id] = m;
+  const r = await fetch(`https://api.fxtwitter.com/${user}/status/${id}`, {
+    headers: { "User-Agent": "ai-creator-kit/1.4" },
+    signal: AbortSignal.timeout(8e3)
+  });
+  if (!r.ok) return null;
+  const tw = (await r.json())?.tweet;
+  if (!tw) return null;
+  const fv = (tw.media?.videos || [])[0];
+  const fp = (tw.media?.photos || [])[0];
+  const text = String(tw.text || "").trim();
+  const firstLine = text.split(/\r?\n/).find((l) => l.trim()) || text;
+  const w = fv?.width || fp?.width;
+  const h = fv?.height || fp?.height;
+  let ratio = "";
+  if (w && h) {
+    const rv = w / h;
+    ratio = rv > 1.55 ? "16:9" : rv > 1.15 ? "4:3" : rv < 0.68 ? "9:16" : rv < 0.88 ? "3:4" : "1:1";
+  }
+  return {
+    author: tw.author?.name ? `${tw.author.name} (@${tw.author.screen_name || user})` : `@${user}`,
+    title: firstLine.trim().slice(0, 48) || `@${tw.author?.screen_name || user} \u7684 X \u5E16\u5B50`,
+    rawContent: text,
+    notes: text.slice(0, 360),
+    kind: fv ? "video" : fp ? "image" : "guide",
+    ratio,
+    thumbUrl: fv?.thumbnail_url || fp?.url || "",
+    mediaUrl: fv?.url || fp?.url || "",
+    status: "ready",
+    enrichedBy: "local-fxtwitter",
+    enrichedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function enrichWebLocal(urlStr) {
+  try {
+    const r = await fetch(urlStr, {
+      redirect: "follow",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        "Accept-Language": "zh-CN,zh;q=0.9"
+      },
+      signal: AbortSignal.timeout(8e3)
+    });
+    const resolvedUrl = r.url || urlStr;
+    const ct = (r.headers.get("content-type") || "").toLowerCase();
+    if (!ct.includes("html")) return { resolvedUrl };
+    const htmlText = (await r.text()).slice(0, 12e4);
+    const pick2 = (k) => {
+      const re = new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${k}["']`, "i");
+      const m = htmlText.match(re);
+      return m ? (m[1] || m[2] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() : "";
+    };
+    const ogTitle = pick2("og:title");
+    const ogDesc = pick2("og:description");
+    const ogImg = pick2("og:image");
+    const tagT = (htmlText.match(/<title[^>]*>([^<]+)<\/title>/i) || [])[1] || "";
+    const title = (ogTitle || tagT).trim().slice(0, 64);
+    return {
+      resolvedUrl,
+      title: title || void 0,
+      rawContent: ogDesc || void 0,
+      notes: ogDesc ? ogDesc.slice(0, 360) : void 0,
+      thumbUrl: /^https:\/\//i.test(ogImg) ? ogImg : void 0,
+      status: ogTitle ? "ready" : "pending",
+      enrichedBy: ogTitle ? "local-og" : void 0,
+      enrichedAt: ogTitle ? (/* @__PURE__ */ new Date()).toISOString() : void 0
+    };
+  } catch {
+    return null;
+  }
+}
+async function inboxWorkerFetch(cfg, method, route, body = null) {
+  const headers = { Authorization: `Bearer ${cfg.token}` };
+  let payload;
+  if (body !== null) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  const r = await fetch(`${cfg.workerUrl}${route}`, {
+    method,
+    headers,
+    body: payload,
+    signal: AbortSignal.timeout(15e3)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) {
+    throw new Error(d.error || `HTTP ${r.status}`);
+  }
+  return d;
+}
+function decorateInboxItem(it) {
+  return {
+    ...it,
+    thumbProxyUrl: it.thumbUrl ? wrapInboxThumbUrl(it.thumbUrl) : ""
+  };
+}
+async function getInboxState(statusFilter = "unread", limit = 60) {
+  const cfg = readInboxConfig();
+  if (cfg.configured) {
+    const res = await inboxWorkerFetch(cfg, "GET", `/api/items?status=${encodeURIComponent(statusFilter)}&limit=${limit}`);
+    return {
+      mode: "cloud",
+      configured: true,
+      workerUrl: cfg.workerUrl,
+      counts: res.counts || { pending: 0, ready: 0, approved: 0, rejected: 0, unread: 0 },
+      items: (res.items || []).map(decorateInboxItem)
+    };
+  }
+  const all = readLocalInbox();
+  const counts = computeInboxCounts(all);
+  let filtered = all;
+  if (statusFilter === "unread") filtered = all.filter((x) => x.status === "pending" || x.status === "ready");
+  else if (statusFilter !== "all") filtered = all.filter((x) => x.status === statusFilter);
+  return {
+    mode: "local",
+    configured: false,
+    workerUrl: "",
+    counts,
+    items: filtered.slice(0, limit).map(decorateInboxItem)
+  };
+}
 var server = new McpServer({
   name: "ai-creator-kit-studio",
-  version: "1.3.2"
+  version: "1.4.0"
 });
 server.registerResource(
   "creator-studio-ui",
@@ -37779,7 +38050,7 @@ server.registerTool(
     title: "AI \u521B\u4F5C\u5957\u4EF6",
     description: "\u6253\u5F00\u300CAI \u521B\u4F5C\u5957\u4EF6\u300D\u53EF\u89C6\u5316\u5DE5\u4F5C\u53F0\uFF08\u7075\u611F\u753B\u5ECA\u76F4\u64AD\u89C6\u9891\u3001\u5199\u5B9E\u4EBA\u50CF\u62FC\u8BCD\u5668\u3001MJ V9 \u69FD\u4F4D\u901F\u67E5\u3001\u81EA\u5EFA\u7075\u611F\u5F55\u5165\u4E0E\u4E00\u952E\u53D1\u5E03\uFF09\u3002",
     inputSchema: {
-      tab: external_exports.enum(["gallery", "realism", "mj", "publish", "manage"]).optional().describe("\u521D\u59CB\u6807\u7B7E\u9875"),
+      tab: external_exports.enum(["gallery", "inbox", "realism", "mj", "publish", "manage"]).optional().describe("\u521D\u59CB\u6807\u7B7E\u9875"),
       query: external_exports.string().optional().describe("\u521D\u59CB\u641C\u7D22\u8BCD"),
       slug: external_exports.string().optional().describe("\u6253\u5F00\u540E\u76F4\u63A5\u9884\u89C8\u7684\u7075\u611F slug")
     },
@@ -38077,6 +38348,330 @@ server.registerTool(
       content: [{ type: "text", text: res.summary }],
       structuredContent: res
     };
+  }
+);
+server.registerTool(
+  "app_get_inbox",
+  {
+    title: "Get inspiration inbox items (app only)",
+    description: "Lists pending, ready, approved, or rejected items from Cloudflare Worker or local inbox.",
+    inputSchema: {
+      status: external_exports.enum(["unread", "pending", "ready", "approved", "rejected", "all"]).optional(),
+      limit: external_exports.number().min(1).max(200).optional()
+    },
+    _meta: { ui: { visibility: ["app"] } }
+  },
+  async ({ status = "unread", limit = 60 } = {}) => {
+    try {
+      const data = await getInboxState(status, limit);
+      return {
+        content: [{ type: "text", text: `\u6536\u96C6\u7BB1\u5171\u6709 ${data.counts.unread} \u6761\u5F85\u5BA1\u7075\u611F\u3002` }],
+        structuredContent: { ok: true, ...data }
+      };
+    } catch (err) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `\u8BFB\u53D6\u6536\u96C6\u7BB1\u5931\u8D25\uFF1A${err.message}` }]
+      };
+    }
+  }
+);
+server.registerTool(
+  "app_capture_link",
+  {
+    title: "Capture link or share text into inbox (app only)",
+    description: "Adds an X/Douyin/XHS/web link or share caption into the inspiration inbox.",
+    inputSchema: {
+      rawText: external_exports.string().min(1),
+      note: external_exports.string().optional()
+    },
+    _meta: { ui: { visibility: ["app"] } }
+  },
+  async ({ rawText, note = "" }) => {
+    const cleanRaw = rawText.trim();
+    const cleanNote = note.trim();
+    try {
+      const cfg = readInboxConfig();
+      if (cfg.configured) {
+        const res = await inboxWorkerFetch(cfg, "POST", "/api/capture", { rawText: cleanRaw, note: cleanNote, device: "desktop-studio" });
+        return {
+          content: [{ type: "text", text: res.deduped ? "\u5DF2\u5728\u6536\u96C6\u7BB1\u91CC\uFF0C\u5DF2\u66F4\u65B0\u5907\u6CE8\u3002" : "\u5DF2\u6536\u8FDB\u4E91\u7AEF\u6536\u96C6\u7BB1\u3002" }],
+          structuredContent: { ok: true, deduped: Boolean(res.deduped), item: decorateInboxItem(res.item || {}) }
+        };
+      }
+      const extracted = extractFirstUrl(cleanRaw);
+      const platform = detectPlatform(extracted, cleanRaw);
+      const id = crypto.createHash("sha256").update(extracted || cleanRaw.slice(0, 200)).digest("hex").slice(0, 16);
+      const all = readLocalInbox();
+      const idx = all.findIndex((x) => x.id === id);
+      if (idx >= 0) {
+        if (cleanNote && cleanNote !== all[idx].note) {
+          all[idx].note = all[idx].note ? `${all[idx].note}\uFF1B${cleanNote}` : cleanNote;
+          all[idx].updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          writeLocalInbox(all);
+        }
+        return {
+          content: [{ type: "text", text: "\u5DF2\u5728\u672C\u5730\u6536\u96C6\u7BB1\u91CC\uFF0C\u5DF2\u66F4\u65B0\u5907\u6CE8\u3002" }],
+          structuredContent: { ok: true, deduped: true, item: decorateInboxItem(all[idx]) }
+        };
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      let item = {
+        id,
+        platform,
+        url: extracted,
+        rawText: cleanRaw.slice(0, 2e3),
+        rawContent: "",
+        title: (platform === "douyin" ? cleanDouyinShare(cleanRaw) : cleanRaw.replace(/https?:\/\/\S+/gi, "")).trim().slice(0, 60) || `${platform} \u7075\u611F`,
+        author: "",
+        kind: platform === "douyin" || platform === "bilibili" ? "video" : "guide",
+        ratio: platform === "douyin" ? "9:16" : "",
+        modelName: "",
+        tags: [],
+        promptZh: "",
+        notes: cleanNote ? `\u6211\u7684\u5907\u6CE8\uFF1A${cleanNote}` : "",
+        note: cleanNote,
+        thumbUrl: "",
+        mediaUrl: "",
+        status: "pending",
+        device: "desktop-studio-local",
+        createdAt: now,
+        updatedAt: now
+      };
+      if (platform === "x" && extracted) {
+        const ex = await enrichXLocal(extracted).catch(() => null);
+        if (ex) item = { ...item, ...ex, notes: cleanNote ? `\u6211\u7684\u5907\u6CE8\uFF1A${cleanNote}
+${ex.notes || ""}` : ex.notes || "" };
+      } else if (extracted) {
+        const ex = await enrichWebLocal(extracted).catch(() => null);
+        if (ex) {
+          for (const [k, v] of Object.entries(ex)) {
+            if (v !== void 0 && v !== "") item[k] = v;
+          }
+        }
+      }
+      all.unshift(item);
+      writeLocalInbox(all);
+      return {
+        content: [{ type: "text", text: "\u5DF2\u6536\u8FDB\u672C\u5730\u6536\u96C6\u7BB1\u3002" }],
+        structuredContent: { ok: true, deduped: false, item: decorateInboxItem(item) }
+      };
+    } catch (err) {
+      return { isError: true, content: [{ type: "text", text: `\u6536\u96C6\u5931\u8D25\uFF1A${err.message}` }] };
+    }
+  }
+);
+server.registerTool(
+  "app_enrich_inbox",
+  {
+    title: "Enrich pending inbox items (app only)",
+    description: "Fetches metadata for pending inbox items and marks them ready for review.",
+    inputSchema: { id: external_exports.string().optional() },
+    _meta: { ui: { visibility: ["app"] } }
+  },
+  async ({ id = "" } = {}) => {
+    try {
+      const cfg = readInboxConfig();
+      if (cfg.configured) {
+        if (fs.existsSync(INBOX_WORKER_PY)) {
+          const args = [INBOX_WORKER_PY, "--all-unenriched"];
+          if (id) args.push("--id", id);
+          const { stdout } = await execFileAsync("python3", args, { timeout: 9e4 });
+          return { content: [{ type: "text", text: (stdout || "\u6574\u7406\u5B8C\u6210").trim() }], structuredContent: { ok: true, log: (stdout || "").trim() } };
+        }
+        const res = await inboxWorkerFetch(cfg, "GET", "/api/items?status=pending&limit=20");
+        let n2 = 0;
+        for (const it of res.items || []) {
+          if (id && it.id !== id) continue;
+          const ex = it.platform === "x" && it.url ? await enrichXLocal(it.url).catch(() => null) : it.url ? await enrichWebLocal(it.url).catch(() => null) : null;
+          if (ex) {
+            await inboxWorkerFetch(cfg, "POST", `/api/items/${it.id}/enrich`, { ...ex, status: "ready" });
+            n2 += 1;
+          }
+        }
+        return { content: [{ type: "text", text: `\u5DF2\u6574\u7406 ${n2} \u6761\u5F85\u5904\u7406\u7075\u611F\u3002` }], structuredContent: { ok: true, count: n2 } };
+      }
+      const all = readLocalInbox();
+      let n = 0;
+      for (let i = 0; i < all.length; i++) {
+        const it = all[i];
+        if (id && it.id !== id) continue;
+        if (!id && it.status !== "pending") continue;
+        const ex = it.platform === "x" && it.url ? await enrichXLocal(it.url).catch(() => null) : it.url ? await enrichWebLocal(it.url).catch(() => null) : null;
+        all[i] = { ...it, ...ex || {}, status: "ready", updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+        n += 1;
+      }
+      writeLocalInbox(all);
+      return { content: [{ type: "text", text: `\u5DF2\u6574\u7406 ${n} \u6761\u672C\u5730\u5F85\u5904\u7406\u7075\u611F\u3002` }], structuredContent: { ok: true, count: n } };
+    } catch (err) {
+      return { isError: true, content: [{ type: "text", text: `\u6574\u7406\u5931\u8D25\uFF1A${err.message}` }] };
+    }
+  }
+);
+server.registerTool(
+  "app_approve_inbox_item",
+  {
+    title: "Approve inbox item into custom gallery (app only)",
+    description: "Downloads cover thumbnail, calls add_custom.py, and marks inbox item approved.",
+    inputSchema: {
+      id: external_exports.string().min(1),
+      slug: external_exports.string().min(1),
+      title: external_exports.string().min(1),
+      kind: external_exports.enum(["video", "image", "guide"]),
+      ratio: external_exports.string().optional(),
+      model: external_exports.string().optional(),
+      tags: external_exports.string().optional(),
+      promptZh: external_exports.string().optional(),
+      notes: external_exports.string().optional(),
+      mediaUrl: external_exports.string().optional(),
+      sourceUrl: external_exports.string().optional(),
+      thumbUrl: external_exports.string().optional(),
+      needsRef: external_exports.boolean().optional()
+    },
+    _meta: { ui: { visibility: ["app"] } }
+  },
+  async (args) => {
+    let tmpThumb = "";
+    try {
+      const safeSlug = args.slug.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || `inbox-${Date.now().toString(36)}`;
+      if (args.thumbUrl && /^https:\/\//i.test(args.thumbUrl.trim())) {
+        try {
+          const parsed = new URL(args.thumbUrl.trim());
+          if (!isBlockedThumbHost(parsed.hostname)) {
+            const tr = await fetch(parsed.toString(), {
+              headers: { "User-Agent": "Mozilla/5.0" },
+              redirect: "follow",
+              signal: AbortSignal.timeout(1e4)
+            });
+            if (tr.ok) {
+              const ct = (tr.headers.get("content-type") || "").toLowerCase();
+              if (ct.startsWith("image/")) {
+                const ext = ct.includes("png") ? ".png" : ct.includes("webp") ? ".webp" : ".jpg";
+                const ab = await tr.arrayBuffer();
+                if (ab.byteLength > 500 && ab.byteLength < 10 * 1024 * 1024) {
+                  tmpThumb = path.join(os.tmpdir(), `ck-inbox-${safeSlug}-${Date.now()}${ext}`);
+                  fs.writeFileSync(tmpThumb, Buffer.from(ab));
+                }
+              }
+            }
+          }
+        } catch {
+        }
+      }
+      const cmdArgs = [
+        ADD_CUSTOM_PY,
+        "--slug",
+        safeSlug,
+        "--title",
+        args.title.trim(),
+        "--kind",
+        args.kind,
+        "--update"
+      ];
+      if (args.ratio) cmdArgs.push("--ratio", args.ratio.trim());
+      if (args.model) cmdArgs.push("--model", args.model.trim());
+      if (args.tags) cmdArgs.push("--tags", args.tags.trim());
+      if (args.promptZh) cmdArgs.push("--prompt-zh", args.promptZh.trim());
+      if (args.notes) cmdArgs.push("--notes", args.notes.trim());
+      if (args.mediaUrl) cmdArgs.push("--media-url", args.mediaUrl.trim());
+      if (args.sourceUrl) cmdArgs.push("--source-url", args.sourceUrl.trim());
+      if (typeof args.needsRef === "boolean") cmdArgs.push("--needs-ref", args.needsRef ? "true" : "false");
+      if (tmpThumb) cmdArgs.push("--thumb", tmpThumb);
+      const { stdout } = await execFileAsync("python3", cmdArgs, { timeout: 6e4 });
+      const cfg = readInboxConfig();
+      if (cfg.configured) {
+        await inboxWorkerFetch(cfg, "POST", `/api/items/${encodeURIComponent(args.id)}/status`, {
+          status: "approved",
+          approvedSlug: safeSlug
+        });
+      } else {
+        const all = readLocalInbox();
+        const idx = all.findIndex((x) => x.id === args.id);
+        if (idx >= 0) {
+          all[idx].status = "approved";
+          all[idx].approvedSlug = safeSlug;
+          all[idx].updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          writeLocalInbox(all);
+        }
+      }
+      const meta3 = getStudioMeta();
+      return {
+        content: [{ type: "text", text: `\u5DF2\u6279\u51C6\u6536\u5F55\u300C${args.title.trim()}\u300D\uFF08slug: ${safeSlug}\uFF09\uFF0C\u5DF2\u52A0\u5165\u7075\u611F\u5E93\u3002` }],
+        structuredContent: { ok: true, slug: safeSlug, log: (stdout || "").trim(), totalCount: meta3.totalCount, customCount: meta3.customCount }
+      };
+    } catch (err) {
+      return { isError: true, content: [{ type: "text", text: `\u6279\u51C6\u6536\u5F55\u5931\u8D25\uFF1A${err.stderr || err.message}` }] };
+    } finally {
+      if (tmpThumb) {
+        try {
+          fs.unlinkSync(tmpThumb);
+        } catch {
+        }
+      }
+    }
+  }
+);
+server.registerTool(
+  "app_reject_inbox_item",
+  {
+    title: "Reject or delete inbox item (app only)",
+    description: "Marks an inbox item rejected or permanently deletes it.",
+    inputSchema: {
+      id: external_exports.string().min(1),
+      hardDelete: external_exports.boolean().optional()
+    },
+    _meta: { ui: { visibility: ["app"] } }
+  },
+  async ({ id, hardDelete = false }) => {
+    try {
+      const cfg = readInboxConfig();
+      if (cfg.configured) {
+        if (hardDelete) {
+          await inboxWorkerFetch(cfg, "DELETE", `/api/items/${encodeURIComponent(id)}`);
+        } else {
+          await inboxWorkerFetch(cfg, "POST", `/api/items/${encodeURIComponent(id)}/status`, { status: "rejected" });
+        }
+      } else {
+        const all = readLocalInbox();
+        if (hardDelete) {
+          writeLocalInbox(all.filter((x) => x.id !== id));
+        } else {
+          const idx = all.findIndex((x) => x.id === id);
+          if (idx >= 0) {
+            all[idx].status = "rejected";
+            all[idx].updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+            writeLocalInbox(all);
+          }
+        }
+      }
+      return { content: [{ type: "text", text: hardDelete ? "\u5DF2\u5220\u9664\u8BE5\u6761\u6536\u96C6\u8BB0\u5F55\u3002" : "\u5DF2\u79FB\u5165\u300C\u5DF2\u5FFD\u7565\u300D\u3002" }], structuredContent: { ok: true } };
+    } catch (err) {
+      return { isError: true, content: [{ type: "text", text: `\u64CD\u4F5C\u5931\u8D25\uFF1A${err.message}` }] };
+    }
+  }
+);
+server.registerTool(
+  "app_save_inbox_config",
+  {
+    title: "Save private Cloudflare inbox config (app only)",
+    description: "Saves workerUrl and token to ~/.config/ai-creator-kit/inbox.json with mode 0600.",
+    inputSchema: {
+      workerUrl: external_exports.string().min(1),
+      token: external_exports.string().min(1)
+    },
+    _meta: { ui: { visibility: ["app"] } }
+  },
+  async ({ workerUrl, token }) => {
+    try {
+      const saved = writeInboxConfig(workerUrl, token);
+      const data = await getInboxState("unread", 60);
+      return {
+        content: [{ type: "text", text: `\u5DF2\u8FDE\u63A5\u4E91\u7AEF\u6536\u96C6\u7BB1\uFF08\u5F85\u5BA1 ${data.counts.unread} \u6761\uFF09\u3002` }],
+        structuredContent: { ok: true, workerUrl: saved.workerUrl, counts: data.counts }
+      };
+    } catch (err) {
+      return { isError: true, content: [{ type: "text", text: `\u4FDD\u5B58\u914D\u7F6E\u5931\u8D25\uFF1A${err.message}` }] };
+    }
   }
 );
 var transport = new StdioServerTransport();

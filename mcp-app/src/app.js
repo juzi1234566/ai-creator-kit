@@ -616,6 +616,71 @@ button, input, select, textarea { font-family: inherit; }
   align-items: center;
   gap: 8px;
 }
+.ck-tab-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--ck-accent);
+  color: var(--ck-accent-fg);
+  line-height: 16px;
+  vertical-align: middle;
+}
+.ck-inbox-list { display: flex; flex-direction: column; gap: 10px; }
+.ck-inbox-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  background: var(--ck-subtle);
+  border: 1px solid var(--ck-border);
+  border-radius: 12px;
+  align-items: flex-start;
+}
+.ck-inbox-thumb {
+  width: 84px;
+  height: 84px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  flex-shrink: 0;
+}
+.ck-inbox-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ck-inbox-title { font-size: 14px; font-weight: 700; line-height: 1.35; }
+.ck-inbox-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11.5px; color: var(--ck-text-2); }
+.ck-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  color: var(--ck-text-2);
+}
+.ck-pill.new { background: var(--ck-accent-bg); color: var(--ck-accent); border-color: var(--ck-accent-border); }
+.ck-pill.ok { background: var(--ck-ok-bg); color: var(--ck-ok); }
+.ck-inbox-text {
+  font-size: 12px;
+  color: var(--ck-text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 92px;
+  overflow-y: auto;
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.ck-approve-panel {
+  margin-top: 8px;
+  padding: 11px;
+  border-radius: 10px;
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-accent-border);
+}
 .ck-grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -829,7 +894,7 @@ function logoSvgNode() {
   return wrap;
 }
 
-const app = new App({ name: "AI 创作套件", version: "1.3.2" }, {});
+const app = new App({ name: "AI 创作套件", version: "1.4.0" }, {});
 
 const state = {
   tab: "gallery",
@@ -867,6 +932,14 @@ const state = {
   cacheLog: "",
   updateBusy: false,
   updateLog: "",
+  inbox: null,
+  inboxFilter: "unread",
+  inboxBusy: false,
+  inboxMsg: "",
+  inboxErr: false,
+  inboxEditId: "",
+  inboxCfgOpen: false,
+  inboxCfgMsg: "",
   formMsg: "",
   formErr: false,
   toast: "",
@@ -1536,7 +1609,7 @@ function renderManageTab() {
 
   return el("div", {}, [
     el("div", { class: "ck-section" }, [
-      el("h3", { text: `插件核心模块（四合一 · v${state.meta?.version || "1.3.2"}）` }),
+      el("h3", { text: `插件核心模块（四合一 · v${state.meta?.version || "1.4.0"}）` }),
       el("div", { class: "ck-grid-3" }, skills.map((s) => el("div", { class: "ck-skill-card" }, [
         el("div", { class: "ck-skill-layer", text: s.layer }),
         el("div", { class: "ck-skill-name", text: s.name }),
@@ -1961,10 +2034,338 @@ function renderPublishTab() {
   ]);
 }
 
+async function loadInboxData() {
+  try {
+    const res = await app.callServerTool({
+      name: "app_get_inbox",
+      arguments: { status: state.inboxFilter, limit: 80 },
+    });
+    if (res?.structuredContent?.ok) {
+      state.inbox = res.structuredContent;
+    } else if (res?.isError) {
+      state.inboxErr = true;
+      state.inboxMsg = res.content?.[0]?.text || "读取收集箱失败";
+    }
+  } catch (err) {
+    state.inboxErr = true;
+    state.inboxMsg = `读取收集箱失败：${err.message}`;
+  }
+}
+
+function renderInboxTab() {
+  const canMsg = Boolean(state.caps?.message);
+  const inbox = state.inbox;
+  const counts = inbox?.counts || { pending: 0, ready: 0, approved: 0, rejected: 0, unread: 0 };
+  const items = inbox?.items || [];
+  const platMap = { x: "X", douyin: "抖音", xiaohongshu: "小红书", bilibili: "B站", web: "网页" };
+  const statusLabel = (s) => (s === "pending" ? "⏳ 待整理" : s === "ready" ? "🆕 新增待审" : s === "approved" ? "✅ 已收录" : "已忽略");
+
+  const capInput = el("textarea", {
+    placeholder: "粘贴抖音分享口令、X 链接、小红书链接或网页地址（不用手动删乱码）…",
+    style: "min-height:66px;",
+  });
+  const capNote = el("input", { type: "text", placeholder: "可选备注（例如：这个转场很牛 / 光影参考）" });
+
+  const handleCapture = async (e) => {
+    e.preventDefault();
+    const raw = capInput.value.trim();
+    if (!raw) {
+      state.inboxErr = true;
+      state.inboxMsg = "请先粘贴分享文案或链接";
+      render();
+      return;
+    }
+    state.inboxBusy = true;
+    state.inboxErr = false;
+    state.inboxMsg = "正在收进收集箱并抓标题/封面…";
+    render();
+    try {
+      const res = await app.callServerTool({
+        name: "app_capture_link",
+        arguments: { rawText: raw, note: capNote.value.trim() || undefined },
+      });
+      if (res?.isError) {
+        state.inboxErr = true;
+        state.inboxMsg = res.content?.[0]?.text || "收集失败";
+      } else {
+        state.inboxErr = false;
+        state.inboxMsg = res?.content?.[0]?.text || "已收进收集箱";
+        capInput.value = "";
+        capNote.value = "";
+        await loadInboxData();
+        showToast("已收进收集箱");
+      }
+    } catch (err) {
+      state.inboxErr = true;
+      state.inboxMsg = `收集异常：${err.message}`;
+    } finally {
+      state.inboxBusy = false;
+      render();
+    }
+  };
+
+  const handleRefresh = async () => {
+    state.inboxBusy = true;
+    state.inboxMsg = "正在刷新收集箱…";
+    state.inboxErr = false;
+    render();
+    await loadInboxData();
+    state.inboxBusy = false;
+    state.inboxMsg = "";
+    render();
+  };
+
+  const handleEnrich = async () => {
+    state.inboxBusy = true;
+    state.inboxErr = false;
+    state.inboxMsg = "正在自动整理待处理链接…";
+    render();
+    try {
+      const res = await app.callServerTool({ name: "app_enrich_inbox", arguments: {} });
+      state.inboxErr = Boolean(res?.isError);
+      state.inboxMsg = res?.content?.[0]?.text || "整理完成";
+      await loadInboxData();
+      showToast("收集箱整理完成");
+    } catch (err) {
+      state.inboxErr = true;
+      state.inboxMsg = `整理异常：${err.message}`;
+    } finally {
+      state.inboxBusy = false;
+      render();
+    }
+  };
+
+  const renderApproveForm = (it) => {
+    const fTitle = el("input", { type: "text", value: it.title || "" });
+    const fSlug = el("input", {
+      type: "text",
+      placeholder: "留空自动生成英文短标识",
+      value: it.approvedSlug || "",
+    });
+    const fKind = el("select", {}, [
+      el("option", { value: "video", selected: it.kind === "video", text: "视频灵感" }),
+      el("option", { value: "image", selected: it.kind === "image", text: "图片风格" }),
+      el("option", { value: "guide", selected: !it.kind || it.kind === "guide", text: "创作方法 / 笔记" }),
+    ]);
+    const fRatio = el("input", { type: "text", value: it.ratio || (it.platform === "douyin" ? "9:16" : "") });
+    const fModel = el("input", { type: "text", value: it.modelName || "" });
+    const fTags = el("input", { type: "text", value: Array.isArray(it.tags) ? it.tags.join(",") : "" });
+    const fPrompt = el("textarea", { style: "min-height:80px;" });
+    fPrompt.value = it.promptZh || "";
+    const fNotes = el("textarea", { style: "min-height:66px;" });
+    fNotes.value = it.notes || [it.note ? `我的备注：${it.note}` : "", it.rawContent || ""].filter(Boolean).join("\n");
+
+    const submitApprove = async (e) => {
+      e.preventDefault();
+      const title = fTitle.value.trim();
+      if (!title) { showToast("请先填写中文标题"); return; }
+      const slug = fSlug.value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || `${it.platform || "item"}-${(it.id || Date.now().toString(36)).slice(0, 8)}`;
+      state.inboxBusy = true;
+      state.inboxMsg = `正在批准收录「${title}」…`;
+      state.inboxErr = false;
+      render();
+      try {
+        const res = await app.callServerTool({
+          name: "app_approve_inbox_item",
+          arguments: {
+            id: it.id,
+            slug,
+            title,
+            kind: fKind.value,
+            ratio: fRatio.value.trim() || undefined,
+            model: fModel.value.trim() || undefined,
+            tags: fTags.value.trim() || undefined,
+            promptZh: fPrompt.value.trim() || undefined,
+            notes: fNotes.value.trim() || undefined,
+            mediaUrl: it.mediaUrl || undefined,
+            sourceUrl: it.url || undefined,
+            thumbUrl: it.thumbUrl || undefined,
+          },
+        });
+        if (res?.isError) {
+          state.inboxErr = true;
+          state.inboxMsg = res.content?.[0]?.text || "批准收录失败";
+        } else {
+          state.inboxEditId = "";
+          state.inboxErr = false;
+          state.inboxMsg = `已批准收录「${title}」，已进入灵感库！`;
+          await Promise.all([loadAllData(), loadInboxData()]);
+          showToast("已批准并加入灵感库");
+        }
+      } catch (err) {
+        state.inboxErr = true;
+        state.inboxMsg = `批准异常：${err.message}`;
+      } finally {
+        state.inboxBusy = false;
+        render();
+      }
+    };
+
+    return el("form", { class: "ck-approve-panel", onsubmit: submitApprove }, [
+      el("div", { style: "font-size:12.5px;font-weight:700;margin-bottom:8px;", text: "确认入库信息（批准后进入自建灵感）" }),
+      el("div", { class: "ck-grid-2" }, [
+        el("div", { class: "ck-field" }, [el("label", { text: "中文标题 *" }), fTitle]),
+        el("div", { class: "ck-field" }, [el("label", { text: "英文 slug（可选）" }), fSlug]),
+        el("div", { class: "ck-field" }, [el("label", { text: "类型" }), fKind]),
+        el("div", { class: "ck-field" }, [el("label", { text: "画幅比例" }), fRatio]),
+        el("div", { class: "ck-field" }, [el("label", { text: "模型 / 工具" }), fModel]),
+        el("div", { class: "ck-field" }, [el("label", { text: "标签（逗号分隔）" }), fTags]),
+      ]),
+      el("div", { class: "ck-field" }, [el("label", { text: "中文提示词（没有可留空只写笔记）" }), fPrompt]),
+      el("div", { class: "ck-field" }, [el("label", { text: "拉片要点 / 创作笔记" }), fNotes]),
+      el("div", { class: "ck-actions" }, [
+        el("button", { type: "submit", class: "ck-btn primary", disabled: state.inboxBusy, text: "确认批准加入灵感库" }),
+        el("button", { type: "button", class: "ck-btn", text: "取消", onclick: () => { state.inboxEditId = ""; render(); } }),
+      ]),
+    ]);
+  };
+
+  const cfgUrl = el("input", { type: "text", placeholder: "https://your-inbox.workers.dev", value: inbox?.workerUrl || "" });
+  const cfgTok = el("input", { type: "password", placeholder: "粘贴 INBOX_TOKEN（保存后仅留在本机 0600 文件）" });
+  const handleSaveCfg = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await app.callServerTool({
+        name: "app_save_inbox_config",
+        arguments: { workerUrl: cfgUrl.value.trim(), token: cfgTok.value.trim() },
+      });
+      state.inboxCfgMsg = res?.content?.[0]?.text || "已保存";
+      if (!res?.isError) {
+        cfgTok.value = "";
+        await loadInboxData();
+        showToast("云端收集箱已连接");
+      }
+    } catch (err) {
+      state.inboxCfgMsg = `保存失败：${err.message}`;
+    }
+    render();
+  };
+
+  return el("div", {}, [
+    el("div", { class: "ck-section" }, [
+      el("h3", {}, [
+        document.createTextNode("随手收链接 / 分享口令"),
+        el("span", {
+          class: `ck-pill ${inbox?.configured ? "ok" : ""}`,
+          text: inbox?.configured ? "☁️ 已连云端收集箱" : "本地收集模式",
+        }),
+      ]),
+      el("form", { onsubmit: handleCapture }, [
+        el("div", { class: "ck-field" }, [capInput]),
+        el("div", { class: "ck-grid-2", style: "align-items:center;" }, [
+          capNote,
+          el("div", { class: "ck-actions" }, [
+            el("button", { type: "submit", class: "ck-btn primary", disabled: state.inboxBusy, text: "丢进收集箱" }),
+            el("button", { type: "button", class: "ck-btn", disabled: state.inboxBusy, text: "立即整理待审", onclick: handleEnrich }),
+            el("button", { type: "button", class: "ck-btn", disabled: state.inboxBusy, text: "刷新", onclick: handleRefresh }),
+          ]),
+        ]),
+      ]),
+      state.inboxMsg ? el("div", { class: `ck-note ${state.inboxErr ? "warn" : "ok"}`, style: "margin-top:8px;", text: state.inboxMsg }) : null,
+    ]),
+
+    el("div", { class: "ck-section" }, [
+      el("div", { class: "ck-actions", style: "justify-content:space-between;margin-bottom:10px;" }, [
+        el("div", { class: "ck-actions" }, [
+          ["unread", `待审新增 (${counts.unread})`],
+          ["approved", `已批准收录 (${counts.approved})`],
+          ["rejected", `已忽略 (${counts.rejected})`],
+          ["all", "全部"],
+        ].map(([k, label]) => el("button", {
+          class: `ck-btn sm ${state.inboxFilter === k ? "primary" : ""}`,
+          text: label,
+          onclick: async () => { state.inboxFilter = k; await loadInboxData(); render(); },
+        }))),
+        el("span", { style: "font-size:11.5px;color:var(--ck-text-3);", text: "先审后入：只有点「确认批准」才会进入灵感库" }),
+      ]),
+      !items.length
+        ? el("div", { class: "ck-empty" }, [
+            el("h3", { text: "这个分组暂时是空的" }),
+            el("p", { text: state.inboxFilter === "unread" ? "去手机抖音/X 点分享收几条，或在上面直接粘贴链接。" : "切换筛选查看其他记录。" }),
+          ])
+        : el("div", { class: "ck-inbox-list" }, items.map((it) => el("div", { class: "ck-inbox-card" }, [
+            it.thumbProxyUrl && isSafeUrl(it.thumbProxyUrl)
+              ? el("img", {
+                  class: "ck-inbox-thumb",
+                  src: it.thumbProxyUrl,
+                  alt: it.title || "",
+                  onerror: (e) => { e.target.style.display = "none"; },
+                })
+              : null,
+            el("div", { class: "ck-inbox-body" }, [
+              el("div", { class: "ck-inbox-title", text: it.title || it.rawText || it.url || "未命名灵感" }),
+              el("div", { class: "ck-inbox-meta" }, [
+                el("span", { class: `ck-pill ${it.status === "ready" || it.status === "pending" ? "new" : it.status === "approved" ? "ok" : ""}`, text: statusLabel(it.status) }),
+                el("span", { class: "ck-pill", text: platMap[it.platform] || it.platform || "网页" }),
+                it.author ? el("span", { text: it.author }) : null,
+                it.modelName ? el("span", { class: "ck-pill", text: it.modelName }) : null,
+                it.createdAt ? el("span", { text: it.createdAt.slice(0, 16).replace("T", " ") }) : null,
+              ]),
+              it.note ? el("div", { class: "ck-note info", style: "padding:5px 8px;font-size:11.5px;", text: `备注：${it.note}` }) : null,
+              (it.promptZh || it.notes || it.rawContent)
+                ? el("div", { class: "ck-inbox-text", text: it.promptZh || it.notes || it.rawContent })
+                : null,
+              el("div", { class: "ck-actions" }, [
+                it.status !== "approved"
+                  ? el("button", {
+                      class: "ck-btn sm primary",
+                      text: state.inboxEditId === it.id ? "收起编辑" : "编辑并批准收录",
+                      onclick: () => { state.inboxEditId = state.inboxEditId === it.id ? "" : it.id; render(); },
+                    })
+                  : (it.approvedSlug ? el("button", { class: "ck-btn sm", text: "在画廊中查看", onclick: () => { state.tab = "gallery"; state.q = it.approvedSlug; render(); } }) : null),
+                canMsg ? el("button", {
+                  class: "ck-btn sm",
+                  text: "发给 AI 提炼提示词",
+                  onclick: () => sendToChat(`请帮我分析并提炼这条从收集箱挑出的灵感，整理成中文标题、标签、拉片要点和可复用中文提示词（若原帖无提示词就拆解镜头与思路）：\n- 平台：${platMap[it.platform] || it.platform}\n- 链接：${it.url || "无"}\n- 标题：${it.title || ""}\n- 备注：${it.note || "无"}\n- 原文：\n${(it.rawContent || it.notes || it.rawText || "").slice(0, 1600)}`),
+                }) : null,
+                it.url && isSafeUrl(it.url) ? el("button", { class: "ck-btn sm", text: "打开原帖 ↗", onclick: () => safeOpenUrl(it.url) }) : null,
+                it.status !== "rejected" && it.status !== "approved"
+                  ? el("button", {
+                      class: "ck-btn sm",
+                      text: "忽略",
+                      onclick: async () => {
+                        await app.callServerTool({ name: "app_reject_inbox_item", arguments: { id: it.id } });
+                        await loadInboxData();
+                        showToast("已移入已忽略");
+                        render();
+                      },
+                    })
+                  : null,
+              ]),
+              state.inboxEditId === it.id ? renderApproveForm(it) : null,
+            ]),
+          ]))),
+    ]),
+
+    el("div", { class: "ck-section" }, [
+      el("div", { class: "ck-actions", style: "justify-content:space-between;" }, [
+        el("h3", { style: "margin:0;", text: "手机云端收集箱配置（可选，仅存本机）" }),
+        el("button", {
+          class: "ck-btn sm",
+          text: state.inboxCfgOpen ? "收起" : "展开配置",
+          onclick: () => { state.inboxCfgOpen = !state.inboxCfgOpen; render(); },
+        }),
+      ]),
+      state.inboxCfgOpen ? el("form", { onsubmit: handleSaveCfg, style: "margin-top:10px;" }, [
+        el("div", { class: "ck-grid-2" }, [
+          el("div", { class: "ck-field" }, [el("label", { text: "Cloudflare Worker 地址" }), cfgUrl]),
+          el("div", { class: "ck-field" }, [el("label", { text: "私有访问口令（INBOX_TOKEN）" }), cfgTok]),
+        ]),
+        el("div", { class: "ck-actions" }, [
+          el("button", { type: "submit", class: "ck-btn primary", text: "保存并连接" }),
+          inbox?.workerUrl ? el("button", { type: "button", class: "ck-btn", text: "打开手机收集箱网页 ↗", onclick: () => safeOpenUrl(inbox.workerUrl) }) : null,
+        ]),
+        state.inboxCfgMsg ? el("div", { class: "ck-note info", style: "margin-top:8px;", text: state.inboxCfgMsg }) : null,
+      ]) : null,
+    ]),
+  ]);
+}
+
 function render() {
   const root = document.getElementById("ck-root");
   if (!root) return;
   root.innerHTML = "";
+  const unreadCount = state.inbox?.counts?.unread || 0;
 
   const header = el("header", { class: "ck-header" }, [
     el("div", { class: "ck-header-inner" }, [
@@ -1975,15 +2376,25 @@ function render() {
       ]),
       el("nav", { class: "ck-tabs" }, [
         ["gallery", "灵感画廊"],
+        ["inbox", "收集箱"],
         ["realism", "写实手艺"],
         ["mj", "MJ V9 速查"],
         ["publish", "多平台发布"],
         ["manage", "管理与扩容"],
       ].map(([id, label]) => el("button", {
         class: `ck-tab ${state.tab === id ? "active" : ""}`,
-        text: label,
-        onclick: () => { state.tab = id; render(); },
-      }))),
+        onclick: async () => {
+          state.tab = id;
+          if (id === "inbox") {
+            render();
+            await loadInboxData();
+          }
+          render();
+        },
+      }, [
+        document.createTextNode(label),
+        id === "inbox" && unreadCount > 0 ? el("span", { class: "ck-tab-badge", text: `${unreadCount}` }) : null,
+      ]))),
     ]),
   ]);
 
@@ -1993,6 +2404,8 @@ function render() {
       el("h3", { text: "正在加载 AI 创作套件…" }),
       el("p", { text: "读取灵感库与创作模板中" }),
     ]);
+  } else if (state.tab === "inbox") {
+    body = renderInboxTab();
   } else if (state.tab === "realism") {
     body = renderRealismTab();
   } else if (state.tab === "mj") {
@@ -2024,6 +2437,7 @@ async function loadAllData() {
   if (metaRes?.structuredContent) {
     state.meta = metaRes.structuredContent;
   }
+  await loadInboxData();
   state.loading = false;
 }
 
@@ -2058,12 +2472,12 @@ render();
 
 // Register handlers BEFORE connect() so no host notification is missed.
 app.ontoolinput = ({ arguments: args }) => {
-  if (args?.tab && ["gallery", "realism", "mj", "publish", "manage"].includes(args.tab)) state.tab = args.tab;
+  if (args?.tab && ["gallery", "inbox", "realism", "mj", "publish", "manage"].includes(args.tab)) state.tab = args.tab;
   if (typeof args?.query === "string") state.q = args.query;
 };
 app.ontoolresult = (result) => {
   const sc = result?.structuredContent;
-  if (sc?.tab && ["gallery", "realism", "mj", "publish", "manage"].includes(sc.tab)) state.tab = sc.tab;
+  if (sc?.tab && ["gallery", "inbox", "realism", "mj", "publish", "manage"].includes(sc.tab)) state.tab = sc.tab;
   if (typeof sc?.query === "string" && sc.query) state.q = sc.query;
   if (sc?.slug) queueMicrotask(() => openDetail(sc.slug));
   if (!state.loading) render();
