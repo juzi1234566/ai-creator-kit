@@ -5,5 +5,5 @@
   <path d="M80 29H89C94.523 29 99 33.477 99 39V48" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
   <path d="M99 80V89C99 94.523 94.523 99 89 99H80" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
   <path d="M48 99H39C33.477 99 29 94.523 29 89V80" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
-  <path d="M64 42C64 56.2 67.8 64 86 64C67.8 64 64 71.8 64 86C64 71.8 60.2 64 42 64C60.2 64 64 56.2 64 42Z" fill="#FFFFFF"/>
+  <path d="M64 43C64 56 69.5 64 85 64C69.5 64 64 72 64 85C64 72 58.5 64 43 64C58.5 64 64 56 64 43Z" fill="#FFFFFF"/>
 </svg>
