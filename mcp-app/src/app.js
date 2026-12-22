@@ -3,807 +3,19 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
-import { z } from "zod";
 
-const STUDIO_CSS = `
-:root {
-  --ck-bg: var(--color-background-primary, #f7f8fa);
-  --ck-surface: var(--color-background-secondary, #ffffff);
-  --ck-subtle: var(--color-background-tertiary, #f0f2f6);
-  --ck-text: var(--color-text-primary, #171923);
-  --ck-text-2: var(--color-text-secondary, #5a6272);
-  --ck-text-3: var(--color-text-tertiary, #848d9e);
-  --ck-border: var(--color-border-primary, rgba(23, 25, 35, 0.10));
-  --ck-border-2: var(--color-border-secondary, rgba(23, 25, 35, 0.18));
-  --ck-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
-  --ck-accent: #c86d0a;
-  --ck-accent-bg: rgba(217, 119, 6, 0.10);
-  --ck-accent-border: rgba(217, 119, 6, 0.34);
-  --ck-accent-fg: #ffffff;
-  --ck-accent-grad: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  --ck-ok: #059669;
-  --ck-ok-bg: rgba(16, 185, 129, 0.10);
-  --ck-warn: #c2410c;
-  --ck-warn-bg: rgba(234, 88, 12, 0.10);
-  --ck-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-  --ck-shadow-lg: 0 24px 64px rgba(15, 23, 42, 0.24);
-  --ck-radius: 14px;
-  --ck-stage: #0b0d12;
-}
-:root[data-theme="dark"], html.dark {
-  --ck-bg: var(--color-background-primary, #0b0d12);
-  --ck-surface: var(--color-background-secondary, #13161f);
-  --ck-subtle: var(--color-background-tertiary, #1b1f2b);
-  --ck-text: var(--color-text-primary, #f1f3f8);
-  --ck-text-2: var(--color-text-secondary, #a2aaba);
-  --ck-text-3: var(--color-text-tertiary, #6d7688);
-  --ck-border: var(--color-border-primary, rgba(255, 255, 255, 0.09));
-  --ck-border-2: var(--color-border-secondary, rgba(255, 255, 255, 0.18));
-  --ck-accent: #f5b942;
-  --ck-accent-bg: rgba(245, 185, 66, 0.14);
-  --ck-accent-border: rgba(245, 185, 66, 0.40);
-  --ck-accent-fg: #121318;
-  --ck-accent-grad: linear-gradient(135deg, #f7c95c 0%, #f59e0b 100%);
-  --ck-ok: #34d399;
-  --ck-ok-bg: rgba(52, 211, 153, 0.12);
-  --ck-warn: #fb923c;
-  --ck-warn-bg: rgba(251, 146, 60, 0.12);
-  --ck-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
-  --ck-shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.72);
-  --ck-stage: #06070a;
-}
+// Zero-zod lightweight result schema compatible with @modelcontextprotocol/sdk safeParse()
+const ANY_RESULT_SCHEMA = {
+  safeParse: (data) => ({ success: true, data }),
+};
 
-* { box-sizing: border-box; }
-html, body {
-  margin: 0;
-  padding: 0;
-  background: var(--ck-bg);
-  color: var(--ck-text);
-  font-family: var(--ck-font);
-  font-size: 13.5px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-button, input, select, textarea { font-family: inherit; }
-[hidden] { display: none !important; }
+const app = new App(
+  { name: "ai-creator-kit-studio", version: "2.1.0" },
+  {},
+  { autoResize: true },
+);
 
-/* Header */
-.ck-header {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  background: color-mix(in srgb, var(--ck-bg) 88%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--ck-border);
-  padding: 10px 16px;
-}
-.ck-header-inner {
-  max-width: 1480px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.ck-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-shrink: 0;
-}
-.ck-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.18);
-}
-.ck-brand-name {
-  font-size: 14.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.ck-count-pill {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ck-text-2);
-  background: var(--ck-subtle);
-  border: 1px solid var(--ck-border);
-  padding: 1px 7px;
-  border-radius: 999px;
-}
-.ck-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--ck-subtle);
-  border: 1px solid var(--ck-border);
-  padding: 3px;
-  border-radius: 999px;
-  margin-left: auto;
-  overflow-x: auto;
-  max-width: 100%;
-  scrollbar-width: none;
-}
-.ck-tabs::-webkit-scrollbar { display: none; }
-.ck-tab {
-  border: 0;
-  background: transparent;
-  color: var(--ck-text-2);
-  font-size: 12.5px;
-  font-weight: 500;
-  padding: 5px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .15s ease;
-}
-.ck-tab:hover { color: var(--ck-text); }
-.ck-tab.active {
-  background: var(--ck-surface);
-  color: var(--ck-text);
-  font-weight: 600;
-  box-shadow: var(--ck-shadow);
-}
-
-/* Main container */
-.ck-main {
-  max-width: 1480px;
-  margin: 0 auto;
-  padding: 14px 16px 36px;
-}
-
-/* Gallery toolbar */
-.ck-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-.ck-search {
-  position: relative;
-  flex: 1 1 200px;
-  min-width: 150px;
-  max-width: 380px;
-}
-.ck-search input {
-  width: 100%;
-  height: 34px;
-  border-radius: 999px;
-  border: 1px solid var(--ck-border);
-  background: var(--ck-surface);
-  color: var(--ck-text);
-  padding: 0 28px 0 32px;
-  font-size: 12.5px;
-  outline: none;
-  transition: border-color .15s;
-}
-.ck-search input:focus { border-color: var(--ck-accent); }
-.ck-search-ic {
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 14px;
-  height: 14px;
-  color: var(--ck-text-3);
-  pointer-events: none;
-}
-.ck-search-x {
-  position: absolute;
-  right: 7px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 20px;
-  height: 20px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--ck-subtle);
-  color: var(--ck-text-2);
-  font-size: 13px;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-.ck-seg {
-  display: inline-flex;
-  align-items: center;
-  background: var(--ck-subtle);
-  border: 1px solid var(--ck-border);
-  border-radius: 999px;
-  padding: 2px;
-}
-.ck-seg button {
-  border: 0;
-  background: transparent;
-  color: var(--ck-text-2);
-  font-size: 11.5px;
-  font-weight: 500;
-  padding: 4px 9px;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.ck-seg button.active {
-  background: var(--ck-surface);
-  color: var(--ck-text);
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-}
-
-.ck-topics {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  margin-bottom: 8px;
-  scrollbar-width: none;
-}
-.ck-topics::-webkit-scrollbar { display: none; }
-.ck-topic {
-  flex-shrink: 0;
-  border: 1px solid var(--ck-border);
-  background: var(--ck-surface);
-  color: var(--ck-text-2);
-  font-size: 11.5px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .14s;
-}
-.ck-topic:hover { border-color: var(--ck-border-2); color: var(--ck-text); }
-.ck-topic.active {
-  background: var(--ck-accent-bg);
-  border-color: var(--ck-accent-border);
-  color: var(--ck-accent);
-  font-weight: 600;
-}
-
-.ck-subline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11.5px;
-  color: var(--ck-text-3);
-  margin-bottom: 10px;
-}
-
-/* Masonry */
-.ck-masonry {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.ck-col {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.ck-card {
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.ck-media {
-  position: relative;
-  width: 100%;
-  border-radius: var(--ck-radius);
-  overflow: hidden;
-  background: var(--ck-subtle);
-  border: 1px solid var(--ck-border);
-  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
-}
-.ck-card:hover .ck-media {
-  transform: translateY(-2px);
-  border-color: var(--ck-border-2);
-  box-shadow: var(--ck-shadow);
-}
-.ck-media img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.ck-play-pill {
-  position: absolute;
-  right: 7px;
-  bottom: 7px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(10, 12, 16, 0.68);
-  backdrop-filter: blur(6px);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-  pointer-events: none;
-}
-.ck-guide-face {
-  position: absolute;
-  inset: 0;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  background: linear-gradient(145deg, var(--ck-accent-bg), var(--ck-surface));
-}
-.ck-guide-face .gl { font-size: 10.5px; color: var(--ck-accent); font-weight: 700; }
-.ck-guide-face .ge { font-size: 12px; color: var(--ck-text-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.ck-cmeta {
-  padding: 6px 2px 0;
-  min-width: 0;
-}
-.ck-ctitle {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ck-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ck-csub {
-  font-size: 11px;
-  color: var(--ck-text-3);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ck-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.ck-dot.pure { background: var(--ck-ok); }
-.ck-dot.ref { background: var(--ck-warn); }
-.ck-dot.custom { background: var(--ck-accent); }
-
-.ck-empty {
-  text-align: center;
-  padding: 40px 20px;
-  border-radius: 16px;
-  border: 1px dashed var(--ck-border-2);
-  background: var(--ck-surface);
-  color: var(--ck-text-2);
-}
-.ck-empty h3 { margin: 8px 0 6px; font-size: 15.5px; color: var(--ck-text); }
-.ck-empty p { margin: 0 auto 14px; max-width: 420px; font-size: 12.5px; }
-
-/* Buttons */
-.ck-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 7px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--ck-border-2);
-  background: var(--ck-surface);
-  color: var(--ck-text);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .14s;
-}
-.ck-btn:hover { background: var(--ck-subtle); }
-.ck-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.ck-btn.primary {
-  background: var(--ck-accent-grad);
-  border-color: transparent;
-  color: var(--ck-accent-fg);
-  font-weight: 700;
-  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.24);
-}
-.ck-btn.primary:hover { filter: brightness(1.04); }
-.ck-btn.sm { padding: 4px 9px; font-size: 11.5px; border-radius: 7px; }
-.ck-btn.active {
-  background: var(--ck-accent-bg);
-  border-color: var(--ck-accent-border);
-  color: var(--ck-accent);
-  font-weight: 600;
-}
-
-/* Modal */
-.ck-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: rgba(8, 10, 14, 0.62);
-  backdrop-filter: blur(6px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-.ck-modal {
-  width: min(1040px, 100%);
-  max-height: calc(100vh - 32px);
-  background: var(--ck-surface);
-  border: 1px solid var(--ck-border);
-  border-radius: 18px;
-  box-shadow: var(--ck-shadow-lg);
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(280px, 1.05fr) minmax(280px, 1fr);
-}
-.ck-modal.text-only { grid-template-columns: 1fr; }
-.ck-stage {
-  background: var(--ck-stage);
-  display: flex;
-  flex-direction: column;
-  min-height: 260px;
-  max-height: calc(100vh - 34px);
-}
-.ck-stage-view {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-  position: relative;
-}
-.ck-stage-view video,
-.ck-stage-view img {
-  max-width: 100%;
-  max-height: calc(100vh - 120px);
-  border-radius: 10px;
-  object-fit: contain;
-  background: #000;
-}
-.ck-stage-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 8px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(12, 14, 20, 0.9);
-  flex-wrap: wrap;
-}
-.ck-stage-bar .sb {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: #e2e8f0;
-  font-size: 11px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.ck-stage-bar .sb.active {
-  background: rgba(245, 185, 66, 0.22);
-  border-color: rgba(245, 185, 66, 0.6);
-  color: #f5b942;
-  font-weight: 700;
-}
-.ck-stage-loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  pointer-events: none;
-  z-index: 4;
-  background: rgba(6, 7, 10, 0.28);
-  color: #e2e8f0;
-  font-size: 11.5px;
-}
-.ck-spin {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #f5b942;
-  animation: ckspin .8s linear infinite;
-}
-@keyframes ckspin { to { transform: rotate(360deg); } }
-.ck-cache-badge {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  z-index: 5;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 600;
-  backdrop-filter: blur(8px);
-  background: rgba(12, 14, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #e2e8f0;
-  pointer-events: none;
-}
-.ck-cache-badge.hit {
-  background: rgba(16, 185, 129, 0.22);
-  border-color: rgba(52, 211, 153, 0.5);
-  color: #6ee7b7;
-}
-.ck-nav-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 6;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(10, 12, 18, 0.65);
-  color: #fff;
-  font-size: 20px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.ck-nav-arrow:hover { background: rgba(24, 27, 36, 0.9); }
-.ck-nav-arrow.prev { left: 10px; }
-.ck-nav-arrow.next { right: 10px; }
-.ck-play-pill.cached {
-  background: rgba(5, 150, 105, 0.78);
-}
-.ck-wb {
-  padding: 18px 20px;
-  overflow-y: auto;
-  max-height: calc(100vh - 34px);
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-.ck-wb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.ck-wb-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
-.ck-wb-meta { font-size: 11.5px; color: var(--ck-text-2); margin-top: 3px; }
-.ck-close {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid var(--ck-border);
-  background: var(--ck-subtle);
-  color: var(--ck-text-2);
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.ck-close:hover { color: var(--ck-text); }
-.ck-note {
-  font-size: 12px;
-  padding: 8px 11px;
-  border-radius: 10px;
-  line-height: 1.5;
-}
-.ck-note.ok { background: var(--ck-ok-bg); color: var(--ck-ok); }
-.ck-note.warn { background: var(--ck-warn-bg); color: var(--ck-warn); }
-.ck-note.info { background: var(--ck-accent-bg); color: var(--ck-accent); white-space: pre-wrap; }
-.ck-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
-.ck-prompt-box {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  background: var(--ck-subtle);
-  border: 1px solid var(--ck-border);
-  border-radius: 11px;
-  padding: 13px 14px;
-  font-size: 12.5px;
-  line-height: 1.7;
-  max-height: 320px;
-  overflow-y: auto;
-  color: var(--ck-text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, "PingFang SC", monospace;
-}
-
-/* Cards & Grids for Tabs 2/3/4 */
-.ck-section {
-  background: var(--ck-surface);
-  border: 1px solid var(--ck-border);
-  border-radius: 16px;
-  padding: 16px 18px;
-  box-shadow: var(--ck-shadow);
-  margin-bottom: 14px;
-}
-.ck-section h3 {
-  margin: 0 0 10px;
-  font-size: 14.5px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ck-tab-badge {
-  display: inline-block;
-  margin-left: 5px;
-  padding: 0 6px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  background: var(--ck-accent);
-  color: var(--ck-accent-fg);
-  line-height: 16px;
-  vertical-align: middle;
-}
-.ck-inbox-list { display: flex; flex-direction: column; gap: 10px; }
-.ck-inbox-card {
-  display: flex;
-  gap: 12px;
-  padding: 12px;
-  background: var(--ck-subtle);
-  border: 1px solid var(--ck-border);
-  border-radius: 12px;
-  align-items: flex-start;
-}
-.ck-inbox-thumb {
-  width: 84px;
-  height: 84px;
-  border-radius: 9px;
-  object-fit: cover;
-  background: var(--ck-surface);
-  border: 1px solid var(--ck-border);
-  flex-shrink: 0;
-}
-.ck-inbox-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.ck-inbox-title { font-size: 14px; font-weight: 700; line-height: 1.35; }
-.ck-inbox-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11.5px; color: var(--ck-text-2); }
-.ck-pill {
-  display: inline-block;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--ck-surface);
-  border: 1px solid var(--ck-border);
-  color: var(--ck-text-2);
-}
-.ck-pill.new { background: var(--ck-accent-bg); color: var(--ck-accent); border-color: var(--ck-accent-border); }
-.ck-pill.ok { background: var(--ck-ok-bg); color: var(--ck-ok); }
-.ck-inbox-text {
-  font-size: 12px;
-  color: var(--ck-text-2);
-  white-space: pre-wrap;
-  word-break: break-word;
-  max-height: 92px;
-  overflow-y: auto;
-  background: var(--ck-surface);
-  border: 1px solid var(--ck-border);
-  border-radius: 8px;
-  padding: 7px 9px;
-}
-.ck-approve-panel {
-  margin-top: 8px;
-  padding: 11px;
-  border-radius: 10px;
-  background: var(--ck-surface);
-  border: 1px solid var(--ck-accent-border);
-}
-.ck-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-}
-.ck-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-}
-.ck-pick {
-  text-align: left;
-  border: 1px solid var(--ck-border);
-  background: var(--ck-bg);
-  color: var(--ck-text);
-  border-radius: 12px;
-  padding: 11px 12px;
-  cursor: pointer;
-  transition: all .14s;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.ck-pick:hover { border-color: var(--ck-border-2); }
-.ck-pick.selected {
-  background: var(--ck-accent-bg);
-  border-color: var(--ck-accent-border);
-}
-.ck-pick-title { font-size: 12.5px; font-weight: 700; }
-.ck-pick-sub { font-size: 11px; color: var(--ck-text-2); }
-.ck-badge-inline {
-  display: inline-block;
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--ck-subtle);
-  color: var(--ck-text-2);
-}
-
-.ck-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
-.ck-field label { font-size: 11.5px; font-weight: 600; color: var(--ck-text-2); }
-.ck-field input,
-.ck-field select,
-.ck-field textarea {
-  border: 1px solid var(--ck-border-2);
-  border-radius: 9px;
-  background: var(--ck-bg);
-  color: var(--ck-text);
-  padding: 8px 11px;
-  font-size: 12.5px;
-  outline: none;
-}
-.ck-field input:focus,
-.ck-field select:focus,
-.ck-field textarea:focus { border-color: var(--ck-accent); }
-.ck-field textarea { min-height: 78px; resize: vertical; }
-
-.ck-check-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 12.5px;
-  padding: 5px 0;
-  cursor: pointer;
-}
-.ck-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
-}
-.ck-table th, .ck-table td {
-  text-align: left;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--ck-border);
-  vertical-align: top;
-}
-.ck-table th { font-size: 11.5px; color: var(--ck-text-2); font-weight: 600; }
-.ck-skill-card {
-  border: 1px solid var(--ck-border);
-  border-radius: 13px;
-  padding: 13px 14px;
-  background: var(--ck-bg);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.ck-skill-layer { font-size: 11px; font-weight: 700; color: var(--ck-accent); }
-.ck-skill-name { font-size: 13.5px; font-weight: 700; }
-.ck-skill-desc { font-size: 12px; color: var(--ck-text-2); flex: 1; }
-.ck-log {
-  margin-top: 8px;
-  font-size: 11.5px;
-  padding: 9px 11px;
-  border-radius: 9px;
-  background: var(--ck-subtle);
-  color: var(--ck-text-2);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.ck-toast {
-  position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 90;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: var(--ck-text);
-  color: var(--ck-bg);
-  font-size: 12.5px;
-  font-weight: 600;
-  box-shadow: var(--ck-shadow-lg);
-}
-
-@media (max-width: 720px) {
-  .ck-modal { grid-template-columns: 1fr; overflow-y: auto; }
-  .ck-stage { max-height: 46vh; }
-  .ck-stage-view video, .ck-stage-view img { max-height: 38vh; }
-  .ck-wb { max-height: none; }
-  .ck-tabs { margin-left: 0; width: 100%; }
-}
-`;
+const SITE_DEFAULT = "https://juzi1234566.github.io/ai-prompt-gallery/";
 
 const MJ_SLOTS = [
   {
@@ -847,184 +59,252 @@ const MJ_FIXES = [
   ["构图位置乱、字拼错", "未启用 V9 推理规划", "点 Rerun (Thinking)，并用前/中/后景分区 + 英文双引号"],
 ];
 
-function injectStyles() {
-  const style = document.createElement("style");
-  style.textContent = STUDIO_CSS;
-  document.head.appendChild(style);
+// Unified 1.5-stroke rounded monochrome SVG icons (zero emojis)
+const ICON_PATHS = {
+  sidebar: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
+  spark: '<path d="M12 3c0 4.5 2.5 7 9 9-6.5 2-9 4.5-9 9 0-4.5-2.5-7-9-9 6.5-2 9-4.5 9-9Z"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M8 5v14M16 5v14M3 10h5M16 10h5M3 14h5M16 14h5"/>',
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/>',
+  inbox: '<path d="M4 13l2.2-6.6A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.4L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z"/><path d="M4 13h4.5a1 1 0 0 1 .9.55l.7 1.4a1 1 0 0 0 .9.55h2a1 1 0 0 0 .9-.55l.7-1.4a1 1 0 0 1 .9-.55H20"/>',
+  wand: '<path d="m14.5 4.5 5 5M4 20 17.5 6.5a1.8 1.8 0 0 0-2.5-2.5L1.5 17.5 4 20Z"/><path d="M19 14v3M17.5 15.5h3M9 3v2M8 4h2"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  play: '<path d="M7 5.5v13l11-6.5-11-6.5Z"/>',
+  pause: '<rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/>',
+  volume: '<path d="M11 6 6.5 9.5H4v5h2.5L11 18V6Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+  mute: '<path d="M11 6 6.5 9.5H4v5h2.5L11 18V6Z"/><path d="m16 9 5 6M21 9l-5 6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  left: '<path d="m14.5 6-6 6 6 6"/>',
+  right: '<path d="m9.5 6 6 6-6 6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  send: '<path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7Z"/>',
+  attach: '<path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 1 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 1 1-2.4-2.4l8.5-8.5"/>',
+  external: '<path d="M14 5h5v5M19 5l-9 9"/><path d="M19 14v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/>',
+  cloud: '<path d="M17.5 19H7a4.5 4.5 0 0 1-.8-8.9A5.5 5.5 0 0 1 17 8.5a4 4 0 0 1 .5 10.5Z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+};
+
+function ico(name, cls = "ck-ico") {
+  const span = document.createElement("span");
+  span.style.display = "inline-flex";
+  span.style.alignItems = "center";
+  span.style.justifyContent = "center";
+  span.style.flexShrink = "0";
+  span.setAttribute("aria-hidden", "true");
+  span.innerHTML = `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name] || ICON_PATHS.spark}</svg>`;
+  return span.firstChild;
+}
+
+function logoNode() {
+  const wrap = document.createElement("span");
+  wrap.style.display = "inline-flex";
+  wrap.style.flexShrink = "0";
+  wrap.innerHTML = `<svg class="ck-brand-logo" viewBox="0 0 128 128" fill="none" aria-hidden="true"><rect width="128" height="128" rx="30" fill="#111111"/><rect x="1" y="1" width="126" height="126" rx="29" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="2"/><path d="M29 48V39C29 33.477 33.477 29 39 29H48" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/><path d="M80 29H89C94.523 29 99 33.477 99 39V48" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/><path d="M99 80V89C99 94.523 94.523 99 89 99H80" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/><path d="M48 99H39C33.477 99 29 94.523 29 89V80" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/><path d="M64 43C64 56 69.5 64 85 64C69.5 64 64 72 64 85C64 72 58.5 64 43 64C58.5 64 64 56 64 43Z" fill="#FFFFFF"/></svg>`;
+  return wrap.firstChild;
 }
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
     if (k === "class") node.className = v;
-    else if (k === "text") node.textContent = v;
+    else if (k === "text") node.textContent = String(v);
+    else if (k === "value") node.value = String(v);
+    else if (k === "checked") node.checked = Boolean(v);
     else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
-    else node.setAttribute(k, v === true ? "" : String(v));
+    else if (v === true) node.setAttribute(k, "");
+    else node.setAttribute(k, String(v));
   }
   const list = Array.isArray(children) ? children : [children];
-  for (const c of list) {
-    if (c === null || c === undefined || c === false) continue;
-    node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  for (const ch of list) {
+    if (ch === null || ch === undefined || ch === false) continue;
+    node.appendChild(typeof ch === "string" || typeof ch === "number" ? document.createTextNode(String(ch)) : ch);
   }
   return node;
 }
 
 function isSafeUrl(u) {
-  return typeof u === "string" && (/^https?:\/\//i.test(u) || /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(u));
+  return typeof u === "string" && /^https?:\/\//i.test(u.trim());
 }
 
-function logoSvgNode() {
-  const wrap = document.createElement("div");
-  wrap.className = "ck-logo";
-  wrap.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="28" height="28" fill="none">
-    <defs>
-      <linearGradient id="ckbg" x1="16" y1="14" x2="112" y2="114" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#1E2230"/><stop offset="100%" stop-color="#0B0D14"/>
-      </linearGradient>
-      <linearGradient id="ckam" x1="28" y1="26" x2="100" y2="102" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#FDE08D"/><stop offset="50%" stop-color="#F5B942"/><stop offset="100%" stop-color="#EA580C"/>
-      </linearGradient>
-    </defs>
-    <rect x="2" y="2" width="124" height="124" rx="28" fill="url(#ckbg)"/>
-    <path d="M30 48V38C30 33.58 33.58 30 38 30H48M80 30H90C94.42 30 98 33.58 98 38V48M98 80V90C98 94.42 94.42 98 90 98H80M48 98H38C33.58 98 30 94.42 30 90V80" stroke="url(#ckam)" stroke-width="5" stroke-linecap="round"/>
-    <path d="M64 38L70 58L90 64L70 70L64 90L58 70L38 64L58 58L64 38Z" fill="url(#ckam)"/>
-    <circle cx="64" cy="64" r="5" fill="#131620"/>
-  </svg>`;
-  return wrap;
+function normTab(tab) {
+  if (tab === "realism" || tab === "mj" || tab === "publish") return { tab: "craft", craftSub: tab };
+  if (tab === "craft" || tab === "inbox" || tab === "manage" || tab === "gallery") return { tab, craftSub: null };
+  return { tab: "gallery", craftSub: null };
 }
 
-const app = new App({ name: "AI 创作套件", version: "1.4.0" }, {});
-
+// Persistent app state (survives view switches & updates)
+const DETAIL_CACHE = new Map();
 const state = {
-  tab: "gallery",
-  gallery: null,
-  meta: null,
-  cacheStats: null,
   loading: true,
-  caps: {},
-  siteUrl: "https://juzi1234566.github.io/ai-prompt-gallery/",
-  // gallery filters
-  source: "all",
-  kind: "all",
-  ref: "all",
-  topic: "all",
+  tab: "gallery",
+  gallerySub: "inspiration", // inspiration | remake | guide
+  craftSub: "realism",       // realism | mj | publish
+  sideOpen: window.innerWidth >= 780,
+  isNarrow: window.innerWidth < 780,
+  filterOpen: false,
+  inboxCfgOpen: false,
+  cmdOpen: false,
+  cmdQuery: "",
+  cmdIdx: 0,
+
   q: "",
-  // modal
+  source: "all",   // all | muse | custom
+  kind: "all",     // all | video | image
+  ref: "all",      // all | text | ref
+  topic: "all",
+  remakeFilter: "all", // all | todo | done
+
+  gallery: null,
+  itemsBySlug: new Map(),
+  meta: null,
+  caps: {},
+  siteUrl: SITE_DEFAULT,
+  cacheStats: null,
+
+  // Inbox state
+  inboxLoaded: false,
+  inboxBusy: false,
+  inboxFilter: "unread",
+  inboxItems: [],
+  inboxCounts: { pending: 0, ready: 0, approved: 0, rejected: 0, unread: 0 },
+  inboxMode: "local",
+  inboxConfigured: false,
+  inboxWorkerUrl: "",
+  inboxDraftUrl: "",
+  inboxApproveId: "",
+  inboxApproveDrafts: {},
+  inboxCfgDraft: { workerUrl: "", token: "" },
+
+  // Realism builder state (zero full-page rebuilds)
+  realism: {
+    sceneId: "",
+    patchIds: new Set(),
+    subject: "",
+    outfit: "",
+    action: "",
+    extra: "",
+  },
+
+  // Manage add form (persisted across UI updates)
+  addForm: {
+    slug: "",
+    title: "",
+    kind: "video",
+    ratio: "9:16",
+    model: "",
+    tags: "",
+    promptZh: "",
+    notes: "",
+    mediaUrl: "",
+    sourceUrl: "",
+    localVideo: "",
+    remakeStatus: "todo",
+    needsRef: false,
+  },
+  addBusy: false,
+  pubBusy: false,
+  pubMsg: "",
+  updateBusy: false,
+  updateMsg: "",
+  updateBannerDismissed: false,
+  updateToastShownKey: "",
+
+  // Modal state (persistent shell for flicker-free stepping)
+  modalList: [],
+  modalSlug: "",
   modalItem: null,
-  modalMountedSlug: "",
+  modalLoading: false,
   modalLang: "zh",
   modalRate: 1,
-  modalMuted: false,
-  modalLoading: false,
+  modalMuted: true,
+  modalPaused: false,
   modalVideoEl: null,
-  modalPrefetchTimer: null,
-  modalDetailReqId: 0,
-  // realism builder
-  subject: "严格保持参考图同一张脸和骨相，二十岁出头的东亚女生，黑色长发与轻薄碎刘海，穿宽松米色针织毛衣",
-  sceneId: "2a",
-  patchIds: ["candid"],
-  checks: {},
-  // manage tab
-  publishBusy: false,
-  publishLog: "",
-  cacheBusy: false,
-  cacheLog: "",
-  updateBusy: false,
-  updateLog: "",
-  inbox: null,
-  inboxFilter: "unread",
-  inboxBusy: false,
-  inboxMsg: "",
-  inboxErr: false,
-  inboxEditId: "",
-  inboxCfgOpen: false,
-  inboxCfgMsg: "",
-  formMsg: "",
-  formErr: false,
-  toast: "",
 };
 
+let lastMasonryCols = 0;
 let toastTimer = null;
+let searchDebounce = null;
+let modalPrefetchTimer = null;
+let modalShellEls = null;
+
 function showToast(msg) {
-  state.toast = msg;
-  const old = document.querySelector(".ck-toast");
-  if (old) old.remove();
-  document.body.appendChild(el("div", { class: "ck-toast", text: msg }));
+  let node = document.getElementById("ck-toast");
+  if (!node) {
+    node = el("div", { id: "ck-toast", class: "ck-toast" });
+    document.body.appendChild(node);
+  }
+  node.textContent = msg;
+  node.style.display = "block";
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    const t = document.querySelector(".ck-toast");
-    if (t) t.remove();
-    state.toast = "";
-  }, 2200);
+  toastTimer = setTimeout(() => { node.style.display = "none"; }, 2000);
 }
 
 function copyText(text, label = "已复制") {
-  if (navigator.clipboard && window.isSecureContext) {
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
   } else {
     fallbackCopy(text, label);
   }
 }
+
 function fallbackCopy(text, label) {
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.cssText = "position:fixed;left:-9999px;opacity:0;";
-  document.body.appendChild(ta);
-  ta.select();
   try {
+    const ta = el("textarea", { value: text, style: "position:fixed;left:-9999px;top:0;opacity:0" });
+    document.body.appendChild(ta);
+    ta.select();
     document.execCommand("copy");
+    ta.remove();
     showToast(label);
   } catch {
     showToast("复制失败，请手动选中复制");
   }
-  ta.remove();
 }
 
 function applyTheme(ctx) {
   if (!ctx) return;
   if (ctx.theme) {
     applyDocumentTheme(ctx.theme);
-    document.documentElement.setAttribute("data-theme", ctx.theme);
+    document.documentElement.dataset.theme = ctx.theme;
   }
-  if (ctx.styles?.variables) {
-    applyHostStyleVariables(ctx.styles.variables);
-  }
+  if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
 }
 
 function safeOpenUrl(url) {
-  if (!/^https?:\/\//i.test(url)) return;
-  if (state.caps?.openLinks) {
-    app.openLink({ url }).catch(() => window.open(url, "_blank", "noopener"));
-  } else {
+  if (!isSafeUrl(url)) return;
+  try {
+    if (typeof app.openLink === "function") {
+      app.openLink({ url }).catch(() => window.open(url, "_blank", "noopener"));
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+  } catch {
     window.open(url, "_blank", "noopener");
   }
 }
 
 async function sendToChat(text, okLabel = "已发送到当前对话") {
   try {
-    await app.sendMessage({
-      role: "user",
-      content: [{ type: "text", text }],
-    });
+    await app.sendMessage({ role: "user", content: [{ type: "text", text }] });
     showToast(okLabel);
   } catch {
-    copyText(text, "当前页面不支持直发，已为你复制");
+    copyText(text, "无法直发，已改为复制");
   }
 }
 
-async function attachToNextMessage(text, label) {
+async function attachToNextMessage(text, okLabel = "已挂到下条消息") {
   try {
-    await app.updateModelContext({
-      content: [
-        {
-          type: "text",
-          text,
-          _meta: { "com.google.antigravity/ui": { label } },
-        },
-      ],
-    });
-    showToast("已挂到下条消息");
+    await app.updateModelContext({ content: [{ type: "text", text }] });
+    showToast(okLabel);
   } catch {
     copyText(text, "挂载失败，已改为复制");
   }
@@ -1038,1390 +318,1707 @@ async function openFileInAuxPane(absPath) {
         method: "com.google.antigravity/toggle-aux-pane",
         params: { tabType: "fileView", uri },
       },
-      z.object({ isError: z.boolean().optional() }).passthrough(),
+      ANY_RESULT_SCHEMA,
     );
     if (res?.isError) showToast("当前界面无法直接展开文件");
   } catch {
-    showToast("请直接在插件目录查看该 SKILL.md");
+    showToast("请在插件目录查看对应 SKILL.md");
   }
 }
 
 function formatAiLine(it) {
-  const kindLabel = it.kind === "image" ? "图片" : it.kind === "guide" ? "创作" : "视频";
+  if (it.kind === "remake" && it.remakeStatus !== "done") {
+    return `帮我拉片拆解并复刻这条爆款视频：《${it.title}》(slug: ${it.slug} | 状态: 待拆解 | 比例: ${it.ratio || "9:16"}${it.localVideoPath ? ` | 本机视频: ${it.localVideoPath}` : ""}${it.sourceUrl ? ` | 原链接: ${it.sourceUrl}` : ""})`;
+  }
+  if (it.kind === "guide") {
+    return `帮我套用这条创作方法：《${it.title}》(slug: ${it.slug} | 类型: 创作方法)`;
+  }
+  const kindLabel = it.kind === "image" ? "图片" : it.kind === "remake" ? "复刻" : "视频";
   const srcLabel = it.source === "custom" ? "自建" : "Muse";
-  return `帮我参考这条灵感改写提示词：《${it.title}》(slug: ${it.slug} | 来源: ${srcLabel} | 类型: ${kindLabel} | 比例: ${it.ratio || "未标"})`;
+  return `帮我按这条参考灵感改写中文提示词：《${it.title}》(slug: ${it.slug} | 类型: ${kindLabel} | 来源: ${srcLabel}${it.ratio ? ` | 比例: ${it.ratio}` : ""})`;
 }
 
-function clearModalPrefetchTimer() {
-  if (state.modalPrefetchTimer) {
-    clearTimeout(state.modalPrefetchTimer);
-    state.modalPrefetchTimer = null;
+function prepareGalleryItems(items) {
+  state.itemsBySlug.clear();
+  for (const it of items || []) {
+    it._hay = [
+      it.title,
+      it.titleEn,
+      it.slug,
+      it.topicZh,
+      it.model,
+      it.notes,
+      ...(Array.isArray(it.tags) ? it.tags : []),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    state.itemsBySlug.set(it.slug, it);
   }
 }
 
-function closeModal() {
-  clearModalPrefetchTimer();
-  state.modalDetailReqId += 1;
-  if (state.modalVideoEl) {
-    try { state.modalVideoEl.pause(); } catch {}
-    state.modalVideoEl.removeAttribute("src");
-    try { state.modalVideoEl.load(); } catch {}
-    state.modalVideoEl = null;
+function activeFilterCount() {
+  let n = 0;
+  if (state.gallerySub === "inspiration") {
+    if (state.source !== "all") n += 1;
+    if (state.kind !== "all") n += 1;
+    if (state.ref !== "all") n += 1;
+    if (state.topic !== "all") n += 1;
+  } else if (state.gallerySub === "remake") {
+    if (state.remakeFilter !== "all") n += 1;
   }
-  state.modalItem = null;
-  state.modalMountedSlug = "";
-  const existing = document.getElementById("ck-modal-root");
-  if (existing) existing.innerHTML = "";
-}
-
-async function refreshCacheStatsUI() {
-  try {
-    const res = await app.callServerTool({ name: "app_get_cache_stats", arguments: {} });
-    if (res?.structuredContent) {
-      state.cacheStats = res.structuredContent;
-      const subline = document.getElementById("ck-subline-count");
-      if (subline && state.gallery) {
-        const items = getFilteredItems();
-        subline.textContent = formatSublineText(items.length, state.gallery.total || 0);
-      }
-      const statEl = document.getElementById("ck-cache-stats-text");
-      if (statEl) {
-        statEl.textContent = `已缓存 ${state.cacheStats.cachedCount} 条（${state.cacheStats.totalMb} MB）${state.cacheStats.queuedCount ? ` · 后台排队 ${state.cacheStats.queuedCount} 条` : ""}`;
-      }
-    }
-  } catch {}
-}
-
-function formatSublineText(shown, total) {
-  const cs = state.cacheStats || state.gallery?.cacheStats;
-  const cachePart = cs ? ` · 本机已缓存 ${cs.cachedCount} 条 (${cs.totalMb} MB)` : "";
-  return `显示 ${shown} / ${total} 条${cachePart}`;
-}
-
-function triggerNextVideosPrefetch(curSlug) {
-  const items = getFilteredItems();
-  const idx = items.findIndex((x) => x.slug === curSlug);
-  if (idx < 0) return;
-  const nextSlugs = [];
-  for (let off = 1; off <= 4 && nextSlugs.length < 2; off++) {
-    const cand = items[(idx + off) % items.length];
-    if (cand && cand.kind === "video" && !cand.cached && cand.slug !== curSlug) {
-      nextSlugs.push(cand.slug);
-    }
-  }
-  if (!nextSlugs.length) return;
-  app.callServerTool({
-    name: "app_prefetch_videos",
-    arguments: { slugs: nextSlugs, maxMb: 20 },
-  }).catch(() => {});
-}
-
-function stepModal(delta) {
-  const items = getFilteredItems();
-  if (!items.length || !state.modalItem) return;
-  const idx = items.findIndex((x) => x.slug === state.modalItem.slug);
-  const nextIdx = idx < 0 ? 0 : (idx + delta + items.length) % items.length;
-  openDetail(items[nextIdx].slug);
-}
-
-async function openDetail(slug) {
-  clearModalPrefetchTimer();
-  const isSameSlug = state.modalMountedSlug === slug && Boolean(document.getElementById("ck-wb-body"));
-  state.modalDetailReqId += 1;
-  const reqId = state.modalDetailReqId;
-
-  if (!isSameSlug) {
-    state.modalLoading = true;
-    state.modalLang = "zh";
-    state.modalRate = 1;
-    state.modalMuted = false;
-    const fallback = (state.gallery?.items || []).find((x) => x.slug === slug);
-    state.modalItem = fallback ? { ...fallback, promptZh: "正在读取完整提示词…", promptEn: "" } : null;
-    state.modalMountedSlug = slug;
-    renderModal(); // mount <video> ONCE
-  } else {
-    state.modalLoading = true;
-    updateModalWorkbench(); // never touch <video>
-  }
-
-  try {
-    const res = await app.callServerTool({
-      name: "app_get_prompt_detail",
-      arguments: { slug },
-    });
-    if (reqId !== state.modalDetailReqId) return;
-    if (res?.structuredContent) {
-      state.modalItem = res.structuredContent;
-      if (!isSameSlug) state.modalLang = res.structuredContent.promptZh ? "zh" : "en";
-    }
-  } catch {
-    if (reqId === state.modalDetailReqId) showToast("读取详情失败");
-  } finally {
-    if (reqId === state.modalDetailReqId) {
-      state.modalLoading = false;
-      updateModalWorkbench(); // partial update only, keeps <video> alive!
-    }
-  }
+  return n;
 }
 
 function getFilteredItems() {
-  const items = state.gallery?.items || [];
-  const terms = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return items.filter((it) => {
-    if (state.source !== "all" && it.source !== state.source) return false;
-    if (state.kind !== "all" && it.kind !== state.kind) return false;
-    if (state.topic !== "all" && it.topic !== state.topic) return false;
-    if (state.ref === "pure" && it.needsRef) return false;
-    if (state.ref === "ref" && !it.needsRef) return false;
-    if (terms.length) {
-      const hay = [it.slug, it.title, it.titleEn, it.topicZh, it.model, (it.tags || []).join(" "), it.notes || ""].join(" ").toLowerCase();
-      if (!terms.every((t) => hay.includes(t))) return false;
+  const all = state.gallery?.items || [];
+  const q = state.q.trim().toLowerCase();
+  const out = [];
+  for (let i = 0; i < all.length; i++) {
+    const it = all[i];
+    if (state.gallerySub === "remake") {
+      if (it.kind !== "remake") continue;
+      if (state.remakeFilter === "todo" && it.remakeStatus === "done") continue;
+      if (state.remakeFilter === "done" && it.remakeStatus !== "done") continue;
+    } else if (state.gallerySub === "guide") {
+      if (it.kind !== "guide") continue;
+    } else {
+      if (it.kind === "remake" || it.kind === "guide") continue;
+      if (state.source !== "all" && it.source !== state.source) continue;
+      if (state.kind !== "all" && it.kind !== state.kind) continue;
+      if (state.ref === "text" && it.needsRef) continue;
+      if (state.ref === "ref" && !it.needsRef) continue;
+      if (state.topic !== "all" && it.topic !== state.topic) continue;
     }
-    return true;
-  });
+    if (q && !it._hay.includes(q)) continue;
+    out.push(it);
+  }
+  return out;
 }
 
 function getMasonryCols() {
-  const w = document.getElementById("ck-masonry-host")?.clientWidth || window.innerWidth;
-  if (w >= 1320) return 5;
-  if (w >= 1000) return 4;
-  if (w >= 680) return 3;
+  const mainEl = document.getElementById("ck-body");
+  const avail = (mainEl ? mainEl.clientWidth : window.innerWidth) - 32;
+  if (avail >= 1220) return 5;
+  if (avail >= 920) return 4;
+  if (avail >= 640) return 3;
   return 2;
 }
 
-function renderMasonryOnly() {
-  const host = document.getElementById("ck-masonry-host");
-  const subline = document.getElementById("ck-subline-count");
-  if (!host) return;
-  const items = getFilteredItems();
-  if (subline) subline.textContent = formatSublineText(items.length, state.gallery?.total || 0);
-  host.innerHTML = "";
+function updateUnreadBadges() {
+  const unread = state.inboxCounts?.unread || 0;
+  document.querySelectorAll("[data-ck-inbox-badge]").forEach((node) => {
+    node.textContent = unread > 0 ? String(unread) : "";
+    node.style.display = unread > 0 ? "inline-flex" : "none";
+  });
+}
 
-  if (!items.length) {
-    const emptyBox = el("div", { class: "ck-empty" }, [
-      el("div", { style: "font-size:28px;", text: state.source === "custom" ? "🗂️" : "🔎" }),
-      el("h3", { text: state.source === "custom" && !(state.gallery?.customCount) ? "「自建灵感」还没有条目" : "没有找到匹配结果" }),
-      el("p", {
-        text: state.source === "custom" && !(state.gallery?.customCount)
-          ? "切到右上角「管理与扩容」就能直接填表新增视频、图片或创作方法笔记。"
-          : "换个关键词试试，或清空筛选条件。",
+function updateFilterDot() {
+  const dot = document.getElementById("ck-filter-dot");
+  if (!dot) return;
+  dot.style.display = activeFilterCount() > 0 ? "block" : "none";
+}
+
+function toggleSidebar(force) {
+  state.sideOpen = typeof force === "boolean" ? force : !state.sideOpen;
+  const shell = document.getElementById("ck-shell");
+  if (shell) shell.classList.toggle("is-side-open", state.sideOpen);
+  if (state.tab === "gallery" && state.gallerySub !== "guide") {
+    setTimeout(() => {
+      const cols = getMasonryCols();
+      if (cols !== lastMasonryCols) renderGalleryResults();
+    }, 200);
+  }
+}
+
+function closePopovers() {
+  state.filterOpen = false;
+  state.inboxCfgOpen = false;
+  const existing = document.getElementById("ck-popover-root");
+  if (existing) existing.innerHTML = "";
+}
+
+function renderFilterPopover() {
+  const host = document.getElementById("ck-popover-root");
+  if (!host) return;
+  host.innerHTML = "";
+  if (!state.filterOpen || state.tab !== "gallery") return;
+
+  const topics = (state.gallery?.topics || []).filter((t) => {
+    if (state.source !== "all" && t.source !== state.source) return false;
+    return t.count > 0;
+  });
+
+  const makePill = (label, active, onClick) =>
+    el("button", { class: `ck-chip-btn ${active ? "is-active" : ""}`, text: label, onclick: onClick });
+
+  const pop = el("div", { class: "ck-popover ck-scroll", onclick: (e) => e.stopPropagation() }, [
+    el("div", { class: "ck-pop-head" }, [
+      el("span", { class: "ck-pop-title", text: state.gallerySub === "remake" ? "筛选爆款复刻" : "筛选灵感库" }),
+      el("button", {
+        class: "ck-btn-sm",
+        text: "重置",
+        onclick: () => {
+          state.source = "all";
+          state.kind = "all";
+          state.ref = "all";
+          state.topic = "all";
+          state.remakeFilter = "all";
+          updateFilterDot();
+          renderFilterPopover();
+          renderGalleryResults();
+        },
       }),
-      state.source === "custom" && !(state.gallery?.customCount)
-        ? el("button", {
-            class: "ck-btn primary",
-            text: "去新增第一条灵感",
-            onclick: () => { state.tab = "manage"; render(); },
-          })
-        : el("button", {
-            class: "ck-btn",
-            text: "重置筛选",
-            onclick: () => { state.source = "all"; state.kind = "all"; state.ref = "all"; state.topic = "all"; state.q = ""; render(); },
-          }),
-    ]);
-    host.appendChild(emptyBox);
+    ]),
+  ]);
+
+  if (state.gallerySub === "remake") {
+    pop.appendChild(el("div", { class: "ck-pop-sec" }, [
+      el("div", { class: "ck-pop-label", text: "拆解状态" }),
+      el("div", { class: "ck-pill-row" }, [
+        makePill("全部", state.remakeFilter === "all", () => { state.remakeFilter = "all"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+        makePill(`待拆解 (${state.gallery?.remakesTodo || 0})`, state.remakeFilter === "todo", () => { state.remakeFilter = "todo"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+        makePill(`已拆解 (${state.gallery?.remakesDone || 0})`, state.remakeFilter === "done", () => { state.remakeFilter = "done"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+      ]),
+    ]));
+  } else {
+    pop.appendChild(el("div", { class: "ck-pop-sec" }, [
+      el("div", { class: "ck-pop-label", text: "来源" }),
+      el("div", { class: "ck-pill-row" }, [
+        makePill("全部", state.source === "all", () => { state.source = "all"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+        makePill(`Muse (${state.gallery?.museCount || 0})`, state.source === "muse", () => { state.source = "muse"; state.topic = "all"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+        makePill(`自建 (${state.gallery?.customCount || 0})`, state.source === "custom", () => { state.source = "custom"; state.topic = "all"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+      ]),
+    ]));
+    pop.appendChild(el("div", { class: "ck-pop-sec" }, [
+      el("div", { class: "ck-pop-label", text: "类型" }),
+      el("div", { class: "ck-pill-row" }, [
+        makePill("全部", state.kind === "all", () => { state.kind = "all"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+        makePill(`视频 (${state.gallery?.videos || 0})`, state.kind === "video", () => { state.kind = "video"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+        makePill(`图片 (${state.gallery?.images || 0})`, state.kind === "image", () => { state.kind = "image"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+      ]),
+    ]));
+    pop.appendChild(el("div", { class: "ck-pop-sec" }, [
+      el("div", { class: "ck-pop-label", text: "参考垫图" }),
+      el("div", { class: "ck-pill-row" }, [
+        makePill("不限", state.ref === "all", () => { state.ref = "all"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+        makePill("纯文生", state.ref === "text", () => { state.ref = "text"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+        makePill("需垫图", state.ref === "ref", () => { state.ref = "ref"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+      ]),
+    ]));
+    if (topics.length > 0) {
+      pop.appendChild(el("div", { class: "ck-pop-sec" }, [
+        el("div", { class: "ck-pop-label", text: "专题分类" }),
+        el("div", { class: "ck-pill-row" }, [
+          makePill("全部专题", state.topic === "all", () => { state.topic = "all"; updateFilterDot(); renderFilterPopover(); renderGalleryResults(); }),
+          ...topics.map((t) => makePill(`${t.name} ${t.count}`, state.topic === t.slug, () => {
+            state.topic = t.slug;
+            updateFilterDot();
+            renderFilterPopover();
+            renderGalleryResults();
+          })),
+        ]),
+      ]));
+    }
+  }
+  host.appendChild(pop);
+}
+
+function renderInboxCfgPopover() {
+  const host = document.getElementById("ck-popover-root");
+  if (!host) return;
+  host.innerHTML = "";
+  if (!state.inboxCfgOpen || state.tab !== "inbox") return;
+
+  const urlIn = el("input", {
+    class: "ck-input",
+    placeholder: "https://your-worker.workers.dev",
+    value: state.inboxCfgDraft.workerUrl || state.inboxWorkerUrl || "",
+    oninput: (e) => { state.inboxCfgDraft.workerUrl = e.target.value; },
+  });
+  const tokIn = el("input", {
+    class: "ck-input",
+    type: "password",
+    placeholder: "访问口令（仅存本机 0600）",
+    value: state.inboxCfgDraft.token || "",
+    oninput: (e) => { state.inboxCfgDraft.token = e.target.value; },
+  });
+  const pop = el("div", { class: "ck-popover", onclick: (e) => e.stopPropagation() }, [
+    el("div", { class: "ck-pop-head" }, [
+      el("span", { class: "ck-pop-title", text: "云端收集箱设置" }),
+      el("span", { class: `ck-tag ${state.inboxConfigured ? "is-ok" : ""}`, text: state.inboxConfigured ? "已连接" : "仅本机" }),
+    ]),
+    el("p", { class: "ck-muted", style: "margin-bottom:10px;", text: "连接私有 Cloudflare Worker 后可同步手机快捷指令收集的链接。" }),
+    el("div", { class: "ck-field", style: "margin-bottom:8px;" }, [el("label", { text: "Worker 地址" }), urlIn]),
+    el("div", { class: "ck-field", style: "margin-bottom:10px;" }, [el("label", { text: "访问口令" }), tokIn]),
+    el("div", { class: "ck-row" }, [
+      el("button", {
+        class: "ck-btn-primary ck-btn-sm",
+        text: "保存并连接",
+        onclick: async () => {
+          const workerUrl = urlIn.value.trim();
+          const token = tokIn.value.trim();
+          if (!workerUrl || !token) { showToast("请填完整地址与口令"); return; }
+          try {
+            const res = await app.callServerTool({ name: "app_save_inbox_config", arguments: { workerUrl, token } });
+            if (res?.isError) { showToast(res.content?.[0]?.text || "连接失败"); return; }
+            showToast("云端收集箱已连接");
+            state.inboxCfgOpen = false;
+            host.innerHTML = "";
+            await loadInboxData(true);
+          } catch (err) {
+            showToast(`连接失败：${err.message}`);
+          }
+        },
+      }),
+      el("button", { class: "ck-btn-sm", text: "取消", onclick: closePopovers }),
+    ]),
+  ]);
+  host.appendChild(pop);
+}
+
+// Surgical gallery grid updater (zero shell rebuild, zero search focus loss)
+function renderGalleryResults() {
+  const container = document.getElementById("ck-gallery-results");
+  if (!container) return;
+  const items = getFilteredItems();
+  state.modalList = items;
+
+  const activeBar = document.getElementById("ck-active-bar");
+  if (activeBar) {
+    activeBar.innerHTML = "";
+    const chips = [];
+    if (state.gallerySub === "inspiration") {
+      if (state.source !== "all") chips.push([state.source === "muse" ? "Muse" : "自建", () => { state.source = "all"; }]);
+      if (state.kind !== "all") chips.push([state.kind === "video" ? "视频" : "图片", () => { state.kind = "all"; }]);
+      if (state.ref !== "all") chips.push([state.ref === "text" ? "纯文生" : "需垫图", () => { state.ref = "all"; }]);
+      if (state.topic !== "all") {
+        const t = (state.gallery?.topics || []).find((x) => x.slug === state.topic);
+        chips.push([t ? t.name : state.topic, () => { state.topic = "all"; }]);
+      }
+    } else if (state.gallerySub === "remake" && state.remakeFilter !== "all") {
+      chips.push([state.remakeFilter === "todo" ? "待拆解" : "已拆解", () => { state.remakeFilter = "all"; }]);
+    }
+    if (state.q.trim()) chips.push([`搜索: ${state.q.trim()}`, () => { state.q = ""; const s = document.getElementById("ck-search"); if (s) s.value = ""; }]);
+
+    if (chips.length > 0) {
+      activeBar.style.display = "flex";
+      for (const [label, clearFn] of chips) {
+        activeBar.appendChild(el("button", {
+          class: "ck-chip-btn",
+          onclick: () => { clearFn(); updateFilterDot(); renderFilterPopover(); renderGalleryResults(); },
+        }, [el("span", { text: label }), ico("close", "ck-ico-sm")]));
+      }
+      activeBar.appendChild(el("button", {
+        class: "ck-btn-sm",
+        text: "清空",
+        onclick: () => {
+          state.source = "all"; state.kind = "all"; state.ref = "all"; state.topic = "all"; state.remakeFilter = "all"; state.q = "";
+          const s = document.getElementById("ck-search"); if (s) s.value = "";
+          updateFilterDot(); renderFilterPopover(); renderGalleryResults();
+        },
+      }));
+      activeBar.appendChild(el("span", { class: "ck-count-hint", text: `共 ${items.length} 条` }));
+    } else {
+      activeBar.style.display = "none";
+    }
+  }
+
+  container.innerHTML = "";
+  if (items.length === 0) {
+    container.appendChild(el("div", { class: "ck-empty" }, [
+      ico("search", "ck-ico-lg"),
+      el("div", { text: state.gallerySub === "remake" ? "暂无匹配的爆款复刻条目" : state.gallerySub === "guide" ? "暂无匹配的创作方法" : "没有找到匹配的灵感" }),
+      el("button", {
+        class: "ck-btn-soft ck-btn-sm",
+        text: "重置筛选",
+        onclick: () => {
+          state.q = ""; state.source = "all"; state.kind = "all"; state.ref = "all"; state.topic = "all"; state.remakeFilter = "all";
+          const s = document.getElementById("ck-search"); if (s) s.value = "";
+          updateFilterDot(); renderFilterPopover(); renderGalleryResults();
+        },
+      }),
+    ]));
+    return;
+  }
+
+  if (state.gallerySub === "guide") {
+    const grid = el("div", { class: "ck-guide-grid" });
+    const frag = document.createDocumentFragment();
+    for (const it of items) {
+      frag.appendChild(el("article", {
+        class: "ck-guide-card",
+        tabindex: "0",
+        onclick: () => openDetail(it.slug, items),
+        onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDetail(it.slug, items); } },
+      }, [
+        el("div", { class: "ck-guide-meta" }, [
+          el("span", { class: "ck-tag", text: it.topicZh || "创作方法" }),
+          it.len > 0 ? el("span", { text: `${it.len} 字` }) : null,
+        ]),
+        el("div", { class: "ck-guide-title", text: it.title }),
+        it.notes ? el("div", { class: "ck-guide-notes", text: it.notes }) : null,
+      ]));
+    }
+    grid.appendChild(frag);
+    container.appendChild(grid);
     return;
   }
 
   const cols = getMasonryCols();
-  const wrap = el("div", { class: "ck-masonry" });
-  const colNodes = [];
+  lastMasonryCols = cols;
   const colHeights = new Array(cols).fill(0);
-  for (let i = 0; i < cols; i++) {
-    const c = el("div", { class: "ck-col" });
-    colNodes.push(c);
-    wrap.appendChild(c);
-  }
+  const colNodes = Array.from({ length: cols }, () => el("div", { class: "ck-mcol" }));
+  const colFrags = Array.from({ length: cols }, () => document.createDocumentFragment());
 
-  for (const it of items) {
-    const r = it.kind === "guide" && !it.thumbUrl ? 1.25 : Math.min(2.1, Math.max(0.48, (it.w || 900) / (it.h || 1200)));
-    const media = el("div", { class: "ck-media", style: `aspect-ratio:${r.toFixed(4)};` });
-    if (it.thumbUrl && isSafeUrl(it.thumbUrl)) {
-      const img = el("img", { src: it.thumbUrl, alt: it.title, loading: "lazy", referrerpolicy: "no-referrer" });
-      if (it.remoteThumbUrl && it.remoteThumbUrl !== it.thumbUrl && isSafeUrl(it.remoteThumbUrl)) {
-        img.addEventListener("error", () => {
-          if (img.dataset.fallback) return;
-          img.dataset.fallback = "1";
-          img.src = it.remoteThumbUrl;
-        });
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const ratio = it.w > 0 && it.h > 0 ? Math.max(0.45, Math.min(2.2, it.h / it.w)) : 1.25;
+    let minIdx = 0;
+    for (let c = 1; c < cols; c++) {
+      if (colHeights[c] < colHeights[minIdx]) minIdx = c;
+    }
+    colHeights[minIdx] += ratio + 0.08;
+
+    const padPct = (ratio * 100).toFixed(2);
+    const media = el("div", { class: "ck-card-media", style: `padding-top:${padPct}%;` });
+    const imgSrc = it.thumbUrl || it.remoteThumbUrl;
+    if (imgSrc) {
+      const img = el("img", {
+        class: "ck-card-img",
+        src: imgSrc,
+        alt: it.title,
+        decoding: "async",
+        loading: i < 12 ? "eager" : "lazy",
+        fetchpriority: i < 12 ? "high" : "auto",
+      });
+      if (it.remoteThumbUrl && it.remoteThumbUrl !== imgSrc) {
+        img.dataset.fallbackSrc = it.remoteThumbUrl;
       }
       media.appendChild(img);
-    } else if (it.kind === "guide") {
-      media.appendChild(el("div", { class: "ck-guide-face" }, [
-        el("div", { class: "gl", text: "创作方法 · 笔记" }),
-        el("div", { class: "ge", text: it.notes || it.title }),
+    } else {
+      media.appendChild(el("div", { class: "ck-card-ph", text: it.title }));
+    }
+
+    if (it.kind === "video" || it.kind === "remake") {
+      media.appendChild(el("span", { class: "ck-card-badge" }, [
+        it.cached ? el("span", { class: "ck-dot-ok", title: "已本机缓存" }) : null,
+        ico("play", "ck-ico-sm"),
+        it.kind === "remake" ? el("span", { text: it.remakeStatus === "done" ? "已拆" : "待拆" }) : null,
       ]));
     }
-    if (it.kind === "video") {
-      media.appendChild(el("span", {
-        class: `ck-play-pill ${it.cached ? "cached" : ""}`,
-        text: `${it.cached ? "⚡ " : "▶ "}${it.ratio || ""}`.trim(),
-      }));
-    }
 
-    const card = el("article", { class: "ck-card", onclick: () => openDetail(it.slug) }, [
-      media,
-      el("div", { class: "ck-cmeta" }, [
-        el("div", { class: "ck-ctitle", text: it.title }),
-        el("div", { class: "ck-csub" }, [
-          el("span", { class: `ck-dot ${it.source === "custom" ? "custom" : it.needsRef ? "ref" : "pure"}` }),
-          el("span", { text: `${it.topicZh} · ${it.source === "custom" ? "自建" : it.needsRef ? "需垫图" : "纯文生"}` }),
-        ]),
-      ]),
-    ]);
+    media.appendChild(el("div", { class: "ck-card-scrim" }, [
+      el("div", { class: "ck-card-title", text: it.title }),
+      el("div", { class: "ck-card-sub", text: [it.topicZh, it.ratio, it.model].filter(Boolean).join(" · ") }),
+    ]));
 
-    let minIdx = 0;
-    for (let i = 1; i < cols; i++) if (colHeights[i] < colHeights[minIdx]) minIdx = i;
-    colNodes[minIdx].appendChild(card);
-    colHeights[minIdx] += (1 / r) + 0.16;
+    const card = el("article", {
+      class: "ck-card",
+      tabindex: "0",
+      "data-slug": it.slug,
+      onclick: () => openDetail(it.slug, items),
+      onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDetail(it.slug, items); } },
+    }, [media]);
+    colFrags[minIdx].appendChild(card);
   }
-  host.appendChild(wrap);
+
+  const masonry = el("div", { class: "ck-masonry" });
+  for (let c = 0; c < cols; c++) {
+    colNodes[c].appendChild(colFrags[c]);
+    masonry.appendChild(colNodes[c]);
+  }
+  container.appendChild(masonry);
 }
 
-function renderGalleryTab() {
-  const g = state.gallery;
-  const searchInput = el("input", {
-    type: "search",
-    placeholder: "搜风格、标签、标题或 slug",
-    value: state.q,
-    oninput: (e) => {
-      state.q = e.target.value;
-      const x = document.getElementById("ck-search-x");
-      if (x) x.hidden = !state.q;
-      renderMasonryOnly();
-    },
+// --- Views ---
+
+function buildGalleryView() {
+  const body = el("div", { id: "ck-body", class: "ck-body ck-scroll is-tight" }, [
+    el("div", { id: "ck-active-bar", class: "ck-active-bar", style: "display:none;" }),
+    el("div", { id: "ck-gallery-results" }),
+  ]);
+  queueMicrotask(() => {
+    updateFilterDot();
+    if (state.loading) {
+      const box = document.getElementById("ck-gallery-results");
+      if (box) {
+        box.innerHTML = "";
+        const sk = el("div", { class: "ck-skeleton-grid" });
+        for (let i = 0; i < 10; i++) sk.appendChild(el("div", { class: "ck-skeleton", style: `height:${170 + (i % 3) * 55}px;` }));
+        box.appendChild(sk);
+      }
+    } else {
+      renderGalleryResults();
+    }
+  });
+  return body;
+}
+
+function buildInboxView() {
+  const body = el("div", { id: "ck-body", class: "ck-body ck-scroll" });
+  const wrap = el("div", { class: "ck-container" });
+
+  const capInput = el("input", {
+    class: "ck-capture-input",
+    placeholder: "粘贴抖音 / 小红书 / X / 网页链接或口令，回车收进收集箱…",
+    value: state.inboxDraftUrl,
+    oninput: (e) => { state.inboxDraftUrl = e.target.value; },
+  });
+  const submitCapture = async () => {
+    const rawText = capInput.value.trim();
+    if (!rawText) { showToast("先粘贴链接或分享文案"); return; }
+    try {
+      const res = await app.callServerTool({ name: "app_capture_link", arguments: { rawText } });
+      if (res?.isError) { showToast(res.content?.[0]?.text || "收录失败"); return; }
+      state.inboxDraftUrl = "";
+      capInput.value = "";
+      showToast(res?.structuredContent?.deduped ? "已在收集箱里" : "已收进收集箱");
+      await loadInboxData(true);
+    } catch (err) {
+      showToast(`收录失败：${err.message}`);
+    }
+  };
+  capInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); submitCapture(); }
   });
 
-  const makeSeg = (opts, cur, onPick) => el("div", { class: "ck-seg" }, opts.map(([v, label]) =>
-    el("button", { class: cur === v ? "active" : "", text: label, onclick: () => onPick(v) }),
-  ));
+  wrap.appendChild(el("div", { class: "ck-capture-bar" }, [
+    ico("plus", "ck-ico"),
+    capInput,
+    el("button", { class: "ck-btn-primary ck-btn-sm", text: "收录", onclick: submitCapture }),
+  ]));
 
-  const toolbar = el("div", { class: "ck-toolbar" }, [
-    el("div", { class: "ck-search" }, [
-      el("span", { class: "ck-search-ic", text: "⌕" }),
-      searchInput,
-      el("button", {
-        id: "ck-search-x",
-        class: "ck-search-x",
-        text: "×",
-        hidden: !state.q,
-        onclick: () => { state.q = ""; render(); },
-      }),
-    ]),
-    makeSeg([["all", "全部"], ["muse", "Muse"], ["custom", `自建 ${g?.customCount || 0}`]], state.source, (v) => { state.source = v; state.topic = "all"; render(); }),
-    makeSeg(
-      (g?.guides || 0) > 0
-        ? [["all", "全部"], ["video", "视频"], ["image", "图片"], ["guide", "创作"]]
-        : [["all", "全部"], ["video", "视频"], ["image", "图片"]],
-      state.kind,
-      (v) => { state.kind = v; render(); },
-    ),
-    makeSeg([["all", "不限"], ["pure", "纯文生"], ["ref", "需垫图"]], state.ref, (v) => { state.ref = v; render(); }),
-  ]);
+  const list = el("div", { class: "ck-inbox-list", id: "ck-inbox-list" });
+  if (!state.inboxLoaded) {
+    list.appendChild(el("div", { class: "ck-empty", text: "正在读取收集箱…" }));
+  } else if (state.inboxItems.length === 0) {
+    list.appendChild(el("div", { class: "ck-empty" }, [
+      ico("inbox", "ck-ico-lg"),
+      el("div", { text: state.inboxFilter === "unread" ? "收集箱已清空" : "该分类下暂无记录" }),
+    ]));
+  } else {
+    for (const it of state.inboxItems) {
+      const isOpen = state.inboxApproveId === it.id;
+      const card = el("article", { class: "ck-inbox-card" });
+      const thumbNode = it.thumbProxyUrl || it.thumbUrl
+        ? el("img", { class: "ck-inbox-thumb", src: it.thumbProxyUrl || it.thumbUrl, alt: "", loading: "lazy" })
+        : el("div", { class: "ck-inbox-thumb-ph" }, [ico(it.platform === "douyin" ? "film" : "file", "ck-ico")]);
 
-  const topics = (g?.topics || []).filter((t) => {
-    if (state.source === "custom") return t.source === "custom";
-    if (state.source === "muse") return t.source === "muse";
-    return t.count > 0;
-  });
-  const topicStrip = el("div", { class: "ck-topics" }, [
-    el("button", { class: `ck-topic ${state.topic === "all" ? "active" : ""}`, text: "全部专题", onclick: () => { state.topic = "all"; render(); } }),
-    ...topics.map((t) => el("button", {
-      class: `ck-topic ${state.topic === t.slug ? "active" : ""}`,
-      text: `${t.name} ${t.count}`,
-      onclick: () => { state.topic = t.slug; render(); },
-    })),
-  ]);
+      card.appendChild(el("div", { class: "ck-inbox-row" }, [
+        thumbNode,
+        el("div", { class: "ck-inbox-body" }, [
+          el("div", { class: "ck-row" }, [
+            el("span", { class: "ck-tag", text: it.platform || "web" }),
+            el("span", { class: `ck-tag ${it.status === "ready" ? "is-ok" : it.status === "approved" ? "is-strong" : ""}`, text: it.status === "pending" ? "待拉取" : it.status === "ready" ? "待审" : it.status === "approved" ? "已收录" : "已忽略" }),
+            it.author ? el("span", { class: "ck-hint", text: it.author }) : null,
+          ]),
+          el("div", { class: "ck-inbox-title", text: it.title || it.rawText || it.url || "未命名灵感" }),
+          it.url ? el("div", { class: "ck-inbox-url", text: it.url }) : null,
+          el("div", { class: "ck-row", style: "margin-top:4px;" }, [
+            it.status !== "approved"
+              ? el("button", {
+                  class: isOpen ? "ck-btn-soft ck-btn-sm" : "ck-btn-primary ck-btn-sm",
+                  text: isOpen ? "收起" : "收录进画廊",
+                  onclick: () => {
+                    state.inboxApproveId = isOpen ? "" : it.id;
+                    if (!isOpen && !state.inboxApproveDrafts[it.id]) {
+                      state.inboxApproveDrafts[it.id] = {
+                        slug: `${it.platform || "ref"}-${String(it.id).slice(0, 8)}`.toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
+                        title: it.title || "未命名灵感",
+                        kind: it.kind || (it.platform === "douyin" ? "remake" : "guide"),
+                        ratio: it.ratio || (it.platform === "douyin" ? "9:16" : ""),
+                        tags: Array.isArray(it.tags) ? it.tags.join(",") : "",
+                        promptZh: it.promptZh || "",
+                        notes: it.notes || "",
+                      };
+                    }
+                    renderMainOnly();
+                  },
+                })
+              : null,
+            isSafeUrl(it.url) ? el("button", { class: "ck-btn-outline ck-btn-sm", onclick: () => safeOpenUrl(it.url) }, [ico("external", "ck-ico-sm"), el("span", { text: "原链接" })]) : null,
+            it.status !== "rejected"
+              ? el("button", {
+                  class: "ck-btn-sm ck-btn-danger-ghost",
+                  text: "忽略",
+                  onclick: async () => {
+                    await app.callServerTool({ name: "app_reject_inbox_item", arguments: { id: it.id, hardDelete: false } });
+                    showToast("已移入已忽略");
+                    await loadInboxData(true);
+                  },
+                })
+              : el("button", {
+                  class: "ck-btn-sm ck-btn-danger-ghost",
+                  text: "彻底删除",
+                  onclick: async () => {
+                    await app.callServerTool({ name: "app_reject_inbox_item", arguments: { id: it.id, hardDelete: true } });
+                    showToast("已删除");
+                    await loadInboxData(true);
+                  },
+                }),
+          ]),
+        ]),
+      ]));
 
-  const container = el("div", {}, [
-    toolbar,
-    topicStrip,
-    el("div", { class: "ck-subline" }, [
-      el("span", { id: "ck-subline-count", text: "" }),
-      el("button", {
-        class: "ck-btn sm",
-        text: "网页版画廊 ↗",
-        onclick: () => safeOpenUrl(state.siteUrl),
-      }),
-    ]),
-    el("div", { id: "ck-masonry-host" }),
-  ]);
-  queueMicrotask(renderMasonryOnly);
-  return container;
+      if (isOpen) {
+        const d = state.inboxApproveDrafts[it.id];
+        card.appendChild(el("div", { class: "ck-approve-panel" }, [
+          el("div", { class: "ck-field-grid" }, [
+            el("div", { class: "ck-field" }, [
+              el("label", { text: "标题" }),
+              el("input", { class: "ck-input", value: d.title, oninput: (e) => { d.title = e.target.value; } }),
+            ]),
+            el("div", { class: "ck-field" }, [
+              el("label", { text: "Slug（英文/数字/-）" }),
+              el("input", { class: "ck-input", value: d.slug, oninput: (e) => { d.slug = e.target.value; } }),
+            ]),
+            el("div", { class: "ck-field" }, [
+              el("label", { text: "类型" }),
+              el("select", { class: "ck-select", onchange: (e) => { d.kind = e.target.value; } }, [
+                el("option", { value: "video", text: "视频灵感", selected: d.kind === "video" }),
+                el("option", { value: "image", text: "图片灵感", selected: d.kind === "image" }),
+                el("option", { value: "remake", text: "爆款复刻", selected: d.kind === "remake" }),
+                el("option", { value: "guide", text: "创作方法", selected: d.kind === "guide" }),
+              ]),
+            ]),
+            el("div", { class: "ck-field" }, [
+              el("label", { text: "比例" }),
+              el("input", { class: "ck-input", value: d.ratio, placeholder: "9:16 / 16:9 / 3:4", oninput: (e) => { d.ratio = e.target.value; } }),
+            ]),
+            el("div", { class: "ck-field is-full" }, [
+              el("label", { text: "中文提示词（可留空后续让 AI 补）" }),
+              el("textarea", { class: "ck-textarea", value: d.promptZh, oninput: (e) => { d.promptZh = e.target.value; } }),
+            ]),
+          ]),
+          el("div", { class: "ck-row" }, [
+            el("button", {
+              class: "ck-btn-primary ck-btn-sm",
+              text: "确认收录",
+              onclick: async () => {
+                if (!d.slug.trim() || !d.title.trim()) { showToast("标题和 Slug 不能为空"); return; }
+                const res = await app.callServerTool({
+                  name: "app_approve_inbox_item",
+                  arguments: {
+                    id: it.id,
+                    slug: d.slug.trim(),
+                    title: d.title.trim(),
+                    kind: d.kind,
+                    ratio: d.ratio.trim(),
+                    tags: d.tags.trim(),
+                    promptZh: d.promptZh.trim(),
+                    notes: d.notes.trim(),
+                    mediaUrl: it.mediaUrl || "",
+                    sourceUrl: it.url || "",
+                    thumbUrl: it.thumbUrl || "",
+                    remakeStatus: d.kind === "remake" && !d.promptZh.trim() ? "todo" : "done",
+                  },
+                });
+                if (res?.isError) { showToast(res.content?.[0]?.text || "收录失败"); return; }
+                state.inboxApproveId = "";
+                delete state.inboxApproveDrafts[it.id];
+                showToast("已收录进灵感库");
+                await Promise.all([reloadGalleryIndex(), loadInboxData(true)]);
+              },
+            }),
+            el("button", { class: "ck-btn-sm", text: "取消", onclick: () => { state.inboxApproveId = ""; renderMainOnly(); } }),
+          ]),
+        ]));
+      }
+      list.appendChild(card);
+    }
+  }
+  wrap.appendChild(list);
+  body.appendChild(wrap);
+  return body;
 }
 
 function buildRealismPrompt() {
   const scenes = state.meta?.realismScenes || [];
   const patches = state.meta?.realismPatches || [];
-  const scene = scenes.find((s) => s.id === state.sceneId) || scenes[0];
-  const pickedPatches = patches.filter((p) => state.patchIds.includes(p.id));
+  const scene = scenes.find((s) => s.id === state.realism.sceneId) || scenes[0];
   const parts = [];
-  if (state.subject.trim()) parts.push(state.subject.trim().replace(/[。；;]+$/, "") + "。");
-  if (scene) parts.push(scene.text);
-  for (const p of pickedPatches) parts.push(p.text);
-  parts.push("人物与背景统一手机 CMOS 低光细颗粒与阴影黑位，无假白轮廓边，无 HDR 硬锐化。");
-  return parts.join("\n\n");
+  if (scene?.template) parts.push(scene.template);
+  const subBits = [
+    state.realism.subject.trim() ? `主体：${state.realism.subject.trim()}` : "",
+    state.realism.outfit.trim() ? `穿搭：${state.realism.outfit.trim()}` : "",
+    state.realism.action.trim() ? `动作神态：${state.realism.action.trim()}` : "",
+    state.realism.extra.trim() ? `补充细节：${state.realism.extra.trim()}` : "",
+  ].filter(Boolean);
+  if (subBits.length) parts.push(subBits.join("；"));
+  for (const p of patches) {
+    if (state.realism.patchIds.has(p.id) && p.snippet) parts.push(p.snippet);
+  }
+  return parts.join("\n\n").trim() || "请先选择左侧场景或填写主体描述。";
 }
 
-function renderRealismTab() {
-  const scenes = state.meta?.realismScenes || [];
-  const patches = state.meta?.realismPatches || [];
-  const assembled = buildRealismPrompt();
-  const canMsg = Boolean(state.caps?.message);
+function updateRealismOutputOnly() {
+  const out = document.getElementById("ck-realism-out");
+  if (out) out.textContent = buildRealismPrompt();
+}
 
-  const checkLabels = [
-    ["c1", "脸没漂：放进九宫格还是一眼同一个人，没有塑料油光"],
-    ["c2", "景深像手机：身后物体还能认出轮廓，不是假单反奶油糊"],
-    ["c3", "光向统一：窗/灯在哪一侧，人脸亮面就在哪一侧"],
-    ["c4", "发丝吃进环境色：边缘没有死白剪纸边"],
-    ["c5", "无穿帮与噪点割裂：没有扭曲招牌/畸形路人，脸和背景同一噪点层"],
-  ];
+function buildCraftView() {
+  const body = el("div", { id: "ck-body", class: "ck-body ck-scroll" });
+  const wrap = el("div", { class: "ck-container" });
 
-  const outputBox = el("pre", { class: "ck-prompt-box", id: "ck-realism-out", text: assembled });
-
-  return el("div", {}, [
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "禁词红绿对照（出图前先做减法）" }),
-      el("div", { class: "ck-grid-2" }, [
-        el("div", { class: "ck-note warn" }, [
-          el("strong", { text: "必删黑名单：" }),
-          "8K、超写实、无瑕皮肤、完美对称、影棚光、磨皮、奶油虚化、f/1.2、f/1.4、85mm 人像头、电影级浅景深、发光光斑。",
-        ]),
-        el("div", { class: "ck-note ok" }, [
-          el("strong", { text: "真实手机替代：" }),
-          "iPhone 前摄 / 24–28mm 大景深、微毛孔与眼下淡血色、不均匀环境光、室内窗外微过曝、前景冰美式遮挡、环境反色与统一 CMOS 颗粒。",
-        ]),
-      ]),
-    ]),
-
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "交互式中文拼词器（1.0 人 + 2.0 景）" }),
-      el("div", { class: "ck-field" }, [
-        el("label", { text: "1. 主角基准描述（锁定同一张脸与穿搭）" }),
-        el("textarea", {
-          value: state.subject,
-          placeholder: "例如：保持参考图同一张脸和骨相，黑色长发、米色宽松针织衫",
-          oninput: (e) => {
-            state.subject = e.target.value;
-            const out = document.getElementById("ck-realism-out");
-            if (out) out.textContent = buildRealismPrompt();
-          },
-        }),
-      ]),
-      el("div", { class: "ck-field" }, [
-        el("label", { text: "2. 选 1 套生活实景模板" }),
-        el("div", { class: "ck-grid-3" }, scenes.map((s) => el("button", {
-          class: `ck-pick ${state.sceneId === s.id ? "selected" : ""}`,
-          onclick: () => { state.sceneId = s.id; render(); },
-        }, [
-          el("div", { style: "display:flex;justify-content:space-between;gap:6px;align-items:center;" }, [
-            el("span", { class: "ck-badge-inline", text: s.group }),
-            el("span", { class: "ck-pick-sub", text: s.tag }),
+  if (state.craftSub === "mj") {
+    wrap.appendChild(el("div", { class: "ck-two-col" }, [
+      el("section", { class: "ck-surface" }, [
+        el("h2", { class: "ck-h1", text: "Midjourney V9 面板槽位分工" }),
+        el("p", { class: "ck-muted", style: "margin-bottom:12px;", text: "能交给面板槽位的参数，不在提示词里重复写。" }),
+        el("div", { style: "display:flex;flex-direction:column;gap:8px;" }, MJ_SLOTS.map((s) =>
+          el("div", { class: "ck-slot-item" }, [
+            el("div", { class: "ck-slot-head" }, [
+              el("span", { class: "ck-slot-name", text: s.name }),
+              el("span", { class: "ck-tag", text: s.role }),
+            ]),
+            el("div", { class: "ck-muted", text: s.owns }),
+            el("div", { class: "ck-hint", text: `减法：${s.drop}` }),
           ]),
-          el("div", { class: "ck-pick-title", text: s.title }),
-        ]))),
+        )),
       ]),
-      el("div", { class: "ck-field" }, [
-        el("label", { text: "3. 叠加单点光影/机位补丁（可多选，建议 0–2 个）" }),
-        el("div", { class: "ck-grid-3" }, patches.map((p) => {
-          const on = state.patchIds.includes(p.id);
-          return el("button", {
-            class: `ck-pick ${on ? "selected" : ""}`,
-            onclick: () => {
-              state.patchIds = on ? state.patchIds.filter((x) => x !== p.id) : [...state.patchIds, p.id];
-              render();
-            },
+      el("section", { class: "ck-surface" }, [
+        el("h2", { class: "ck-h1", text: "废片秒修对照" }),
+        el("p", { class: "ck-muted", style: "margin-bottom:12px;", text: "点击任意一条复制诊断修复口令。" }),
+        el("div", { style: "display:flex;flex-direction:column;gap:7px;" }, MJ_FIXES.map(([symptom, cause, fix]) =>
+          el("button", {
+            class: "ck-fix-btn",
+            onclick: () => copyText(`问题：${symptom}\n原因：${cause}\n修复：${fix}`, "已复制修复建议"),
           }, [
-            el("div", { class: "ck-pick-title", text: `${on ? "✓ " : ""}${p.title}` }),
-            el("div", { class: "ck-pick-sub", text: `${p.fixes} · 删 ${p.deleteWords}` }),
-          ]);
-        })),
+            el("div", { style: "display:flex;flex-direction:column;gap:2px;" }, [
+              el("span", { style: "font-size:13px;font-weight:600;color:var(--fg);", text: symptom }),
+              el("span", { class: "ck-hint", text: `原因：${cause}` }),
+              el("span", { class: "ck-muted", text: `修复：${fix}` }),
+            ]),
+            ico("copy", "ck-ico-sm"),
+          ]),
+        )),
       ]),
-      el("div", { class: "ck-field" }, [
-        el("label", { text: "实时合成结果（中文可直接生图）" }),
-        outputBox,
+    ]));
+  } else if (state.craftSub === "publish") {
+    const specs = state.meta?.publishSpecs || [];
+    const prepPrompt = "请帮我为这条成片准备多平台发布包：自动裁齐小红书、抖音、B 站、视频号、X 封面并检查安全区，各拟 2 个标题、简介与标签，然后通过 ChatCut 免费辅助上传（默认停在发布前让我确认）。";
+    wrap.appendChild(el("div", { class: "ck-surface" }, [
+      el("h2", { class: "ck-h1", text: "多平台封面规格与发布规范" }),
+      el("div", { class: "ck-notice-bar", style: "margin:10px 0 12px;" }, [
+        ico("info", "ck-ico"),
+        el("span", { text: "当前规则：AI 生成内容默认如实勾选「AI 生成声明」；国内 5 端通过 ChatCut 免费辅助上传，默认停在发布前由你最终确认，未经当次明确授权绝不自动点发布。" }),
       ]),
-      el("div", { class: "ck-actions" }, [
-        canMsg ? el("button", {
-          class: "ck-btn primary",
-          text: "发送到当前对话",
-          onclick: () => sendToChat(`请用这段写实人像提示词帮我继续优化或配合出图：\n\n${buildRealismPrompt()}`),
-        }) : null,
-        el("button", {
-          class: canMsg ? "ck-btn" : "ck-btn primary",
-          text: "复制提示词",
-          onclick: () => copyText(buildRealismPrompt(), "已复制写实中文提示词"),
-        }),
+      el("div", { class: "ck-row" }, [
+        el("button", { class: "ck-btn-primary ck-btn-sm", onclick: () => sendToChat(prepPrompt) }, [ico("send", "ck-ico-sm"), el("span", { text: "发给 AI 准备发布包" })]),
+        el("button", { class: "ck-btn-soft ck-btn-sm", onclick: () => copyText(prepPrompt, "已复制发布口令") }, [ico("copy", "ck-ico-sm"), el("span", { text: "复制口令" })]),
       ]),
-    ]),
-
-    el("div", { class: "ck-grid-2" }, [
-      el("div", { class: "ck-section", style: "margin-bottom:0;" }, [
-        el("h3", { text: "10 秒手机后期焊死参数" }),
-        el("div", { class: "ck-note info", style: "margin-bottom:8px;" }, "Lightroom / 醒图 / 剪映通用：同一层物理颗粒盖上去，人和背景才真正焊死成一张照片。"),
-        el("ul", { style: "margin:0;padding-left:18px;font-size:12.5px;color:var(--ck-text-2);line-height:1.9;" }, [
-          el("li", {}, [el("strong", { text: "细颗粒（Grain）" }), "：全图 +6 ~ 10（极干净的 AI 图 +8 ~ 12）"]),
-          el("li", {}, [el("strong", { text: "清晰度 / 锐度" }), "：拉低 -4 ~ 6（硬锐图 -5 ~ 8）抹掉假边缘"]),
-          el("li", {}, [el("strong", { text: "高光" }), "：略微压一点，模拟手机自动曝光宽容度"]),
+      el("div", { class: "ck-pub-grid" }, specs.map((sp) =>
+        el("article", { class: "ck-surface-soft", style: "display:flex;flex-direction:column;gap:7px;" }, [
+          el("div", { class: "ck-row", style: "justify-content:space-between;" }, [
+            el("span", { style: "font-size:14px;font-weight:600;", text: sp.platform }),
+            el("button", {
+              class: "ck-btn-icon-sm",
+              title: "复制本平台规范",
+              onclick: () => copyText(`${sp.platform}｜${sp.ratio}\n安全区：${sp.safeZone}\n封面：${sp.coverTip}\n文案：${sp.copyTip}\n通道：${sp.channel}`, `已复制 ${sp.platform} 规范`),
+            }, [ico("copy", "ck-ico-sm")]),
+          ]),
+          el("span", { class: "ck-tag", text: sp.ratio }),
+          el("div", { class: "ck-hint", text: `安全区：${sp.safeZone}` }),
+          el("div", { class: "ck-muted", text: `封面：${sp.coverTip}` }),
+          el("div", { class: "ck-muted", text: `文案：${sp.copyTip}` }),
+          el("div", { class: "ck-hint", style: "margin-top:auto;", text: `通道：${sp.channel}` }),
         ]),
-      ]),
-      el("div", { class: "ck-section", style: "margin-bottom:0;" }, [
-        el("h3", { text: "缩略图 5 项废片自检（满足 ≥4 项才留）" }),
-        ...checkLabels.map(([k, lbl]) => el("label", { class: "ck-check-item" }, [
-          el("input", {
-            type: "checkbox",
-            checked: Boolean(state.checks[k]),
-            onchange: (e) => { state.checks[k] = e.target.checked; },
-          }),
-          el("span", { text: lbl }),
-        ])),
-      ]),
-    ]),
-  ]);
-}
+      )),
+    ]));
+  } else {
+    // Realism builder — surgical class/text updates, zero DOM teardown!
+    const scenes = state.meta?.realismScenes || [];
+    const patches = state.meta?.realismPatches || [];
+    if (!state.realism.sceneId && scenes[0]?.id) state.realism.sceneId = scenes[0].id;
 
-function renderMjTab() {
-  return el("div", {}, [
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "顶部 5 槽位权力分配（开了按钮就删文字）" }),
-      el("div", { class: "ck-grid-3" }, MJ_SLOTS.map((s) => el("div", { class: "ck-skill-card" }, [
-        el("div", { class: "ck-skill-layer", text: s.role }),
-        el("div", { class: "ck-skill-name", text: s.name }),
-        el("div", { class: "ck-skill-desc", text: s.owns }),
-        el("div", { class: "ck-note warn", style: "font-size:11.5px;padding:6px 8px;", text: `减法：${s.drop}` }),
-      ]))),
-    ]),
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "核心避坑铁律" }),
-      el("div", { class: "ck-grid-2" }, [
-        el("div", { class: "ck-note info" }, "Moodboard 虽在 Styles 菜单里，底层属于 --p 体系：禁配 --sw / --sv，浓淡靠 Personalization → Stylize 控制（50–100 写实听话，250–500 强灌风格）。"),
-        el("div", { class: "ck-note warn" }, "Animate 原生图生视频默认 Motion 为 High！拍王家卫、精美人像或静谧氛围片，务必手动切到 Low，否则五官和细节会融化。"),
-      ]),
-    ]),
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "翻车一键急救表" }),
-      el("div", { style: "overflow-x:auto;" }, [
-        el("table", { class: "ck-table" }, [
-          el("thead", {}, el("tr", {}, [
-            el("th", { text: "症状" }),
-            el("th", { text: "原因" }),
-            el("th", { text: "立刻怎么改" }),
-          ])),
-          el("tbody", {}, MJ_FIXES.map(([a, b, c]) => el("tr", {}, [
-            el("td", { style: "font-weight:600;", text: a }),
-            el("td", { style: "color:var(--ck-text-2);", text: b }),
-            el("td", { text: c }),
-          ]))),
-        ]),
-      ]),
-    ]),
-  ]);
-}
-
-function renderManageTab() {
-  const skills = state.meta?.skills || [];
-  const fSlug = el("input", { type: "text", placeholder: "英文短标识，如 wkw-rain-night（留空自动生成）" });
-  const fTitle = el("input", { type: "text", placeholder: "如：王家卫花样年华雨夜擦肩" });
-  const fKind = el("select", {}, [
-    el("option", { value: "video", text: "视频灵感" }),
-    el("option", { value: "image", text: "图片风格" }),
-    el("option", { value: "guide", text: "创作方法 / 笔记" }),
-  ]);
-  const fRatio = el("input", { type: "text", placeholder: "如 9:16 / 16:9 / 3:4", value: "9:16" });
-  const fModel = el("input", { type: "text", placeholder: "如 Midjourney V9 / Seedance / Muse" });
-  const fTags = el("input", { type: "text", placeholder: "逗号分隔，如：港风,雨夜,情绪" });
-  const fMedia = el("input", { type: "text", placeholder: "可选：直连 .mp4 或高清图 URL" });
-  const fSrc = el("input", { type: "text", placeholder: "可选：原帖 / 参考链接" });
-  const fPrompt = el("textarea", { placeholder: "中文提示词正文（创作方法类可留空只写笔记）" });
-  const fNotes = el("textarea", { placeholder: "创作笔记 / 拍摄要点 / 踩坑复盘" });
-
-  const handleAdd = async (e) => {
-    e.preventDefault();
-    const title = fTitle.value.trim();
-    if (!title) {
-      state.formErr = true;
-      state.formMsg = "请先填写标题";
-      render();
-      return;
-    }
-    let slug = fSlug.value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
-    if (!slug) slug = `item-${Date.now().toString(36)}`;
-    state.formMsg = "正在保存并重建本地画廊…";
-    state.formErr = false;
-    render();
-    try {
-      const res = await app.callServerTool({
-        name: "app_add_custom_item",
-        arguments: {
-          slug,
-          title,
-          kind: fKind.value,
-          ratio: fRatio.value.trim() || undefined,
-          model: fModel.value.trim() || undefined,
-          tags: fTags.value.trim() || undefined,
-          promptZh: fPrompt.value.trim() || undefined,
-          notes: fNotes.value.trim() || undefined,
-          mediaUrl: fMedia.value.trim() || undefined,
-          sourceUrl: fSrc.value.trim() || undefined,
-        },
-      });
-      if (res?.isError) {
-        state.formErr = true;
-        state.formMsg = res.content?.[0]?.text || "保存失败";
-      } else {
-        state.formErr = false;
-        state.formMsg = `已保存「${title}」（slug: ${slug}），记得点击下方发布同步到线上画廊。`;
-        await loadAllData();
-        showToast("已新增自建灵感");
-      }
-    } catch (err) {
-      state.formErr = true;
-      state.formMsg = `调用失败：${err.message}`;
-    }
-    render();
-  };
-
-  const handlePublish = async (syncUpstream) => {
-    state.publishBusy = true;
-    state.publishLog = syncUpstream ? "正在拉取上游 Muse 更新并推送 GitHub Pages…" : "正在重建并推送到 GitHub Pages…";
-    render();
-    try {
-      const res = await app.callServerTool({
-        name: "app_publish_gallery",
-        arguments: {
-          syncUpstream,
-          message: syncUpstream ? "同步 Muse 提示词库并发布" : "更新 AI 灵感画廊",
-        },
-      });
-      if (res?.isError) {
-        state.publishLog = `发布失败：${res.content?.[0]?.text || "未知错误"}`;
-      } else {
-        state.publishLog = `发布完成！${res.structuredContent?.log || ""}`;
-        await loadAllData();
-        showToast("已推送到线上画廊");
-      }
-    } catch (err) {
-      state.publishLog = `发布异常：${err.message}`;
-    } finally {
-      state.publishBusy = false;
-      render();
-    }
-  };
-
-  return el("div", {}, [
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: `插件核心模块（四合一 · v${state.meta?.version || "1.4.0"}）` }),
-      el("div", { class: "ck-grid-3" }, skills.map((s) => el("div", { class: "ck-skill-card" }, [
-        el("div", { class: "ck-skill-layer", text: s.layer }),
-        el("div", { class: "ck-skill-name", text: s.name }),
-        el("div", { class: "ck-skill-desc", text: s.summary }),
-        el("button", { class: "ck-btn sm", text: "查看 SKILL.md", onclick: () => openFileInAuxPane(s.skillPath) }),
-      ]))),
-    ]),
-
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "新增一条自建灵感（视频 / 图片 / 创作方法）" }),
-      el("div", { class: "ck-note warn", style: "margin-bottom:12px;" }, "隐私提醒：GitHub Pages 画廊为公开站点，请勿录入私人照片、未发布商业脚本或账号凭据。"),
-      el("form", { onsubmit: handleAdd }, [
-        el("div", { class: "ck-grid-2" }, [
-          el("div", { class: "ck-field" }, [el("label", { text: "中文标题 *" }), fTitle]),
-          el("div", { class: "ck-field" }, [el("label", { text: "唯一 slug（留空自动生成）" }), fSlug]),
-          el("div", { class: "ck-field" }, [el("label", { text: "类型" }), fKind]),
-          el("div", { class: "ck-field" }, [el("label", { text: "画幅比例" }), fRatio]),
-          el("div", { class: "ck-field" }, [el("label", { text: "模型 / 工具" }), fModel]),
-          el("div", { class: "ck-field" }, [el("label", { text: "标签（逗号分隔）" }), fTags]),
-          el("div", { class: "ck-field" }, [el("label", { text: "媒体直链（可选 MP4 / 原图）" }), fMedia]),
-          el("div", { class: "ck-field" }, [el("label", { text: "来源链接（可选）" }), fSrc]),
-        ]),
-        el("div", { class: "ck-field" }, [el("label", { text: "中文提示词" }), fPrompt]),
-        el("div", { class: "ck-field" }, [el("label", { text: "创作笔记 / 复盘要点" }), fNotes]),
-        el("div", { class: "ck-actions" }, [
-          el("button", { type: "submit", class: "ck-btn primary", text: "保存到自建灵感" }),
-        ]),
-        state.formMsg ? el("div", { class: `ck-note ${state.formErr ? "warn" : "ok"}`, style: "margin-top:10px;", text: state.formMsg }) : null,
-      ]),
-    ]),
-
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "本机 SSD 视频缓存加速" }),
-      el("div", {
-        id: "ck-cache-stats-text",
-        class: "ck-note info",
-        style: "margin-bottom:10px;",
-        text: (() => {
-          const cs = state.cacheStats || state.gallery?.cacheStats;
-          return cs ? `已缓存 ${cs.cachedCount} 条（${cs.totalMb} MB）${cs.queuedCount ? ` · 后台排队 ${cs.queuedCount} 条` : ""} · 上限 1.5 GB LRU 自动淘汰` : "正在读取缓存状态…";
-        })(),
-      }),
-      el("div", { class: "ck-actions" }, [
-        el("button", {
-          class: "ck-btn primary",
-          disabled: state.cacheBusy,
-          text: "预缓存当前筛选视频（≤20MB，最多前 12 条）",
-          onclick: async () => {
-            state.cacheBusy = true;
-            state.cacheLog = "正在排队后台缓存…";
-            render();
-            try {
-              const targetSlugs = getFilteredItems()
-                .filter((x) => x.kind === "video" && !x.cached)
-                .slice(0, 12)
-                .map((x) => x.slug);
-              if (!targetSlugs.length) {
-                state.cacheLog = "当前筛选下的视频已全部缓存在本机。";
-              } else {
-                const res = await app.callServerTool({
-                  name: "app_prefetch_videos",
-                  arguments: { slugs: targetSlugs, maxMb: 20 },
-                });
-                state.cacheLog = res?.content?.[0]?.text || "已加入后台队列。";
-                if (res?.structuredContent) state.cacheStats = res.structuredContent;
-              }
-            } catch (err) {
-              state.cacheLog = `预缓存异常：${err.message}`;
-            } finally {
-              state.cacheBusy = false;
-              render();
-            }
-          },
-        }),
-        el("button", {
-          class: "ck-btn",
-          disabled: state.cacheBusy,
-          text: "刷新统计",
-          onclick: async () => { await refreshCacheStatsUI(); showToast("缓存统计已刷新"); },
-        }),
-        el("button", {
-          class: "ck-btn",
-          disabled: state.cacheBusy,
-          text: "清理本机视频缓存",
-          onclick: async () => {
-            state.cacheBusy = true;
-            render();
-            try {
-              const res = await app.callServerTool({ name: "app_clear_video_cache", arguments: {} });
-              state.cacheLog = res?.content?.[0]?.text || "已清理。";
-              if (res?.structuredContent) state.cacheStats = res.structuredContent;
-              await loadAllData();
-              showToast("已清理本机视频缓存");
-            } catch (err) {
-              state.cacheLog = `清理失败：${err.message}`;
-            } finally {
-              state.cacheBusy = false;
-              render();
-            }
-          },
-        }),
-      ]),
-      state.cacheLog ? el("div", { class: "ck-log", text: state.cacheLog }) : null,
-    ]),
-
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "一键同步与发布线上画廊" }),
-      el("div", { class: "ck-actions" }, [
-        el("button", { class: "ck-btn primary", disabled: state.publishBusy, text: "重新发布到线上画廊", onclick: () => handlePublish(false) }),
-        el("button", { class: "ck-btn", disabled: state.publishBusy, text: "拉取上游 Muse 更新并发布", onclick: () => handlePublish(true) }),
-        el("button", { class: "ck-btn", text: "打开线上画廊 ↗", onclick: () => safeOpenUrl(state.siteUrl) }),
-      ]),
-      state.publishLog ? el("div", { class: "ck-log", text: state.publishLog }) : null,
-    ]),
-
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "插件自动更新（GitHub 同步）" }),
-      el("div", {
-        class: `ck-note ${state.meta?.pluginUpdate?.status === "updated" ? "ok" : state.meta?.pluginUpdate?.status === "error" || state.meta?.pluginUpdate?.status === "dirty" ? "warn" : "info"}`,
-        style: "margin-bottom:10px;",
-        text: state.meta?.pluginUpdate?.summary || "已通过 git clone 安装时，启动会自动检查更新",
-      }),
-      el("div", { class: "ck-actions" }, [
-        el("button", {
-          class: "ck-btn primary",
-          disabled: state.updateBusy,
-          text: state.updateBusy ? "检查中…" : "立即检查并拉取更新",
-          onclick: async () => {
-            state.updateBusy = true;
-            state.updateLog = "正在向 GitHub 检查最新版本…";
-            render();
-            try {
-              const res = await app.callServerTool({
-                name: "app_check_plugin_update",
-                arguments: { force: true },
-              });
-              const sc = res?.structuredContent;
-              state.updateLog = sc?.summary || res?.content?.[0]?.text || "检查完成。";
-              await loadAllData();
-              showToast(sc?.status === "updated" ? "已拉取最新版" : "更新检查完成");
-            } catch (err) {
-              state.updateLog = `检查更新异常：${err.message}`;
-            } finally {
-              state.updateBusy = false;
-              render();
-            }
-          },
-        }),
-      ]),
-      state.updateLog ? el("div", { class: "ck-log", text: state.updateLog }) : null,
-    ]),
-  ]);
-}
-
-function buildWorkbenchContent(it) {
-  const canMsg = Boolean(state.caps?.message);
-  const canCtx = Boolean(state.caps?.updateModelContext);
-  const promptText = state.modalLang === "zh"
-    ? (it.promptZh || it.promptEn || it.notes || "")
-    : (it.promptEn || it.promptZh || it.notes || "");
-
-  const warns = [];
-  if (it.needsRef) warns.push("提示词提到参考图 / 首帧，直接裸跑无法还原同款。");
-  if (it.hasAgentNote) warns.push("原文混入原作者给 Agent 的验收口令，使用时只取画面描写。");
-  if ((it.len || 0) >= 3000) warns.push("原文超 3000 字（逐帧反推），实战建议精简为 300–800 字。");
-
-  const aiLine = formatAiLine(it);
-  const promptBox = el("pre", {
-    class: "ck-prompt-box",
-    id: "ck-prompt-box",
-    text: state.modalLoading ? "正在读取完整提示词…" : promptText,
-  });
-
-  const switchLang = (lang) => {
-    state.modalLang = lang;
-    const nextTxt = lang === "zh"
-      ? (it.promptZh || it.promptEn || it.notes || "")
-      : (it.promptEn || it.promptZh || it.notes || "");
-    const pb = document.getElementById("ck-prompt-box");
-    if (pb) pb.textContent = nextTxt;
-    const bz = document.getElementById("ck-lang-zh");
-    const be = document.getElementById("ck-lang-en");
-    if (bz) bz.classList.toggle("active", lang === "zh");
-    if (be) be.classList.toggle("active", lang === "en");
-  };
-
-  return [
-    el("div", { class: "ck-wb-head" }, [
-      el("div", {}, [
-        el("h2", { class: "ck-wb-title", text: it.title }),
-        el("div", {
-          class: "ck-wb-meta",
-          text: `${it.source === "custom" ? "自建" : "Muse"} · ${it.kind === "image" ? "图片" : it.kind === "guide" ? "创作" : "视频"} · ${it.model || "未标"} · ${it.ratio || "未标"} · ${it.topicZh}`,
-        }),
-      ]),
-      el("button", { class: "ck-close", text: "×", onclick: closeModal }),
-    ]),
-    it.notes ? el("div", { class: "ck-note info", text: `创作笔记：${it.notes}` }) : null,
-    warns.length
-      ? el("div", { class: "ck-note warn", text: `提醒：${warns.join(" ")}` })
-      : (it.kind !== "guide" ? el("div", { class: "ck-note ok", text: "纯文生可直接复制测试（不同模型表现会有差异）。" }) : null),
-    el("div", { class: "ck-actions" }, [
-      canMsg ? el("button", {
-        class: "ck-btn primary",
-        text: "发送到当前对话改写",
-        onclick: () => sendToChat(aiLine, "已发到当前对话"),
-      }) : null,
-      canCtx ? el("button", {
-        class: "ck-btn",
-        text: "挂到下条消息",
-        onclick: () => attachToNextMessage(`${aiLine}\n\n${it.promptZh || it.promptEn || ""}`.slice(0, 6000), `参考：${it.title}`),
-      }) : null,
-      el("button", {
-        class: canMsg ? "ck-btn" : "ck-btn primary",
-        text: "复制 AI 口令",
-        onclick: () => copyText(aiLine, "已复制短口令"),
-      }),
-      el("button", {
-        class: "ck-btn",
-        text: "复制原词",
+    const sceneGrid = el("div", { class: "ck-choice-grid" });
+    for (const s of scenes) {
+      const btn = el("button", {
+        class: `ck-choice ${state.realism.sceneId === s.id ? "is-selected" : ""}`,
+        "data-scene-id": s.id,
         onclick: () => {
-          const curTxt = state.modalLang === "zh"
-            ? (it.promptZh || it.promptEn || it.notes || "")
-            : (it.promptEn || it.promptZh || it.notes || "");
-          copyText(curTxt, "已复制完整原词");
+          state.realism.sceneId = s.id;
+          sceneGrid.querySelectorAll("[data-scene-id]").forEach((n) => n.classList.toggle("is-selected", n.getAttribute("data-scene-id") === s.id));
+          updateRealismOutputOnly();
         },
-      }),
-    ]),
-    el("div", { class: "ck-actions" }, [
-      it.promptZh ? el("button", { id: "ck-lang-zh", class: `ck-btn sm ${state.modalLang === "zh" ? "active" : ""}`, text: "中文原词", onclick: () => switchLang("zh") }) : null,
-      it.promptEn ? el("button", { id: "ck-lang-en", class: `ck-btn sm ${state.modalLang === "en" ? "active" : ""}`, text: "English", onclick: () => switchLang("en") }) : null,
-      isSafeUrl(it.urlZh) ? el("button", { class: "ck-btn sm", text: "Muse 官网页 ↗", onclick: () => safeOpenUrl(it.urlZh) }) : null,
-      isSafeUrl(it.sourceUrl) ? el("button", { class: "ck-btn sm", text: "X 原帖 ↗", onclick: () => safeOpenUrl(it.sourceUrl) }) : null,
-    ]),
-    promptBox,
-    el("div", { style: "font-size:11px;color:var(--ck-text-3);", text: "快捷键：← / → 切条 · Space 播放/暂停 · Esc 关闭" }),
-  ];
-}
+      }, [
+        el("span", { class: "ck-choice-title", text: s.name }),
+        el("span", { class: "ck-choice-desc", text: s.desc || s.ratio || "" }),
+      ]);
+      sceneGrid.appendChild(btn);
+    }
 
-function updateModalWorkbench() {
-  const wb = document.getElementById("ck-wb-body");
-  if (!wb || !state.modalItem) return;
-  wb.innerHTML = "";
-  for (const child of buildWorkbenchContent(state.modalItem)) {
-    if (child) wb.appendChild(child);
+    const patchGrid = el("div", { class: "ck-choice-grid" });
+    for (const p of patches) {
+      const btn = el("button", {
+        class: `ck-choice ${state.realism.patchIds.has(p.id) ? "is-selected" : ""}`,
+        "data-patch-id": p.id,
+        onclick: () => {
+          if (state.realism.patchIds.has(p.id)) state.realism.patchIds.delete(p.id);
+          else state.realism.patchIds.add(p.id);
+          btn.classList.toggle("is-selected", state.realism.patchIds.has(p.id));
+          updateRealismOutputOnly();
+        },
+      }, [
+        el("span", { class: "ck-choice-title", text: p.name }),
+        el("span", { class: "ck-choice-desc", text: p.desc || "" }),
+      ]);
+      patchGrid.appendChild(btn);
+    }
+
+    const makeInput = (key, label, ph, full = false) => {
+      const inp = el("input", {
+        class: "ck-input",
+        value: state.realism[key],
+        placeholder: ph,
+        oninput: (e) => { state.realism[key] = e.target.value; updateRealismOutputOnly(); },
+      });
+      return el("div", { class: `ck-field ${full ? "is-full" : ""}` }, [el("label", { text: label }), inp]);
+    };
+
+    wrap.appendChild(el("div", { class: "ck-realism-grid" }, [
+      el("div", { style: "display:flex;flex-direction:column;gap:12px;" }, [
+        el("section", { class: "ck-surface" }, [
+          el("h2", { class: "ck-h2", text: "1. 选择日常场景底板" }),
+          sceneGrid,
+        ]),
+        el("section", { class: "ck-surface" }, [
+          el("h2", { class: "ck-h2", text: "2. 主体与动作" }),
+          el("div", { class: "ck-field-grid" }, [
+            makeInput("subject", "人物主体", "例如：25 岁东亚女生，自然碎发"),
+            makeInput("outfit", "穿搭质感", "例如：米白色针织开衫，棉麻纹理"),
+            makeInput("action", "动作与神态", "例如：侧身低头笑看手机，轻微抓拍感", true),
+            makeInput("extra", "补充环境细节", "例如：桌面冰美式水珠、远处路人微虚", true),
+          ]),
+        ]),
+        el("section", { class: "ck-surface" }, [
+          el("h2", { class: "ck-h2", text: "3. 叠加写实 2.0 补丁（可多选）" }),
+          patchGrid,
+        ]),
+      ]),
+      el("aside", { class: "ck-surface ck-sticky-card" }, [
+        el("div", { class: "ck-row", style: "justify-content:space-between;" }, [
+          el("h2", { class: "ck-h2", style: "margin:0;", text: "实时中文提示词" }),
+          el("button", {
+            class: "ck-btn-sm",
+            text: "重置",
+            onclick: () => {
+              state.realism.patchIds.clear();
+              state.realism.subject = "";
+              state.realism.outfit = "";
+              state.realism.action = "";
+              state.realism.extra = "";
+              state.realism.sceneId = scenes[0]?.id || "";
+              renderMainOnly();
+            },
+          }),
+        ]),
+        el("pre", { id: "ck-realism-out", class: "ck-pre-out ck-scroll", text: buildRealismPrompt() }),
+        el("div", { class: "ck-row" }, [
+          el("button", {
+            class: "ck-btn-primary ck-btn-sm",
+            style: "flex:1;",
+            onclick: () => sendToChat(`请用这段写实人像提示词帮我生成一张图：\n\n${buildRealismPrompt()}`),
+          }, [ico("send", "ck-ico-sm"), el("span", { text: "发给 AI 生图" })]),
+          el("button", {
+            class: "ck-btn-soft ck-btn-sm",
+            onclick: () => attachToNextMessage(buildRealismPrompt()),
+          }, [ico("attach", "ck-ico-sm"), el("span", { text: "挂载" })]),
+          el("button", {
+            class: "ck-btn-outline ck-btn-sm",
+            onclick: () => copyText(buildRealismPrompt(), "已复制写实提示词"),
+          }, [ico("copy", "ck-ico-sm"), el("span", { text: "复制" })]),
+        ]),
+      ]),
+    ]));
   }
+
+  body.appendChild(wrap);
+  return body;
 }
 
-function renderModal() {
-  const existing = document.getElementById("ck-modal-root");
-  if (!existing) return;
-  clearModalPrefetchTimer();
-  if (state.modalVideoEl) {
-    try { state.modalVideoEl.pause(); } catch {}
+function buildManageView() {
+  const body = el("div", { id: "ck-body", class: "ck-body ck-scroll" });
+  const wrap = el("div", { class: "ck-container", style: "display:flex;flex-direction:column;gap:14px;" });
+  const stats = state.cacheStats || state.gallery?.cacheStats || { cachedCount: 0, totalMb: 0, queuedCount: 0 };
+
+  // Software auto-update card
+  const pu = state.meta?.pluginUpdate || {};
+  const statusMap = {
+    up_to_date: { cls: "is-ok", label: "已是最新" },
+    updated: { cls: pu.needsRestart ? "is-warn" : "is-ok", label: pu.needsRestart ? "已更新 · 待重启" : "已自动更新" },
+    dirty: { cls: "is-warn", label: "本地有改动 · 已跳过" },
+    error: { cls: "is-warn", label: "检查失败" },
+    not_git: { cls: "is-muted", label: "非 git 安装" },
+    disabled: { cls: "is-muted", label: "已关闭自动更新" },
+    throttled: { cls: "is-ok", label: "已开启自动更新" },
+    idle: { cls: "is-muted", label: "待检查" },
+  };
+  const stBadge = statusMap[pu.status] || statusMap.idle;
+  const checkedText = pu.checkedAt ? new Date(pu.checkedAt).toLocaleString("zh-CN", { hour12: false }) : "尚未检查";
+  const repoSwitchCmd = "帮我把 ~/.gemini/config/plugins/ai-creator-kit 切换为 git clone https://github.com/juzi1234566/ai-creator-kit 安装（旧目录先备份），开启自动更新。";
+
+  wrap.appendChild(el("section", { class: "ck-surface" }, [
+    el("div", { class: "ck-row", style: "justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;" }, [
+      el("div", { class: "ck-row", style: "gap:8px;" }, [
+        el("h2", { class: "ck-h1", style: "margin:0;", text: "软件自动更新" }),
+        el("span", { class: "ck-tag", text: `v${state.meta?.version || "2.1.0"}` }),
+      ]),
+      el("span", { class: `ck-status-pill ${stBadge.cls}`, text: stBadge.label }),
+    ]),
+    el("p", {
+      class: "ck-muted",
+      style: "margin-bottom:10px;",
+      text: state.updateMsg || pu.summary || "通过 git clone 安装后，每次开新对话或打开工作台都会在后台静默检查并拉取最新版本。",
+    }),
+    el("div", { class: "ck-row", style: "flex-wrap:wrap;gap:8px;" }, [
+      el("button", {
+        class: "ck-btn-primary ck-btn-sm",
+        disabled: state.updateBusy,
+        onclick: async () => {
+          state.updateBusy = true;
+          state.updateMsg = "正在向 GitHub 检查最新版本…";
+          renderMainOnly();
+          try {
+            const res = await app.callServerTool({ name: "app_check_plugin_update", arguments: { force: true } });
+            const sc = res?.structuredContent;
+            state.updateMsg = sc?.summary || res?.content?.[0]?.text || "检查完成";
+            if (sc?.status === "updated") {
+              state.updateBannerDismissed = false;
+              await reloadGalleryIndex();
+            }
+            const metaRes = await app.callServerTool({ name: "app_get_studio_meta", arguments: {} });
+            if (metaRes?.structuredContent) state.meta = metaRes.structuredContent;
+            showToast(sc?.status === "updated" ? "已拉取最新版本" : state.updateMsg);
+          } catch (err) {
+            state.updateMsg = `检查更新异常：${err.message}`;
+            showToast(state.updateMsg);
+          } finally {
+            state.updateBusy = false;
+            renderApp();
+          }
+        },
+      }, [ico("refresh", "ck-ico-sm"), el("span", { text: state.updateBusy ? "检查中…" : "立即检查并拉取更新" })]),
+      pu.status === "not_git"
+        ? el("button", {
+            class: "ck-btn-soft ck-btn-sm",
+            onclick: () => copyText(repoSwitchCmd, "已复制一键切换自动更新口令"),
+          }, [ico("copy", "ck-ico-sm"), el("span", { text: "复制一键切换自动更新口令" })])
+        : null,
+      pu.status === "dirty"
+        ? el("button", {
+            class: "ck-btn-soft ck-btn-sm",
+            onclick: () => copyText("git -C ~/.gemini/config/plugins/ai-creator-kit status", "已复制查看本地改动命令"),
+          }, [ico("copy", "ck-ico-sm"), el("span", { text: "复制查看本地改动命令" })])
+        : null,
+      el("span", { class: "ck-hint", style: "margin-left:auto;", text: `上次检查：${checkedText}` }),
+    ]),
+  ]));
+
+  // Stats + Cache + Publish
+  wrap.appendChild(el("section", { class: "ck-surface" }, [
+    el("h2", { class: "ck-h1", text: "存储与同步" }),
+    el("p", { class: "ck-muted", style: "margin-bottom:12px;", text: "本机视频 SSD 缓存上限 1.5 GB（LRU 自动淘汰）；静态缩略图常驻内存秒开。" }),
+    el("div", { class: "ck-stat-row", style: "margin-bottom:12px;" }, [
+      el("div", { class: "ck-stat-box" }, [
+        el("div", { class: "ck-stat-label", text: "灵感库总量" }),
+        el("div", { class: "ck-stat-val", text: String(state.gallery?.total || 0) }),
+      ]),
+      el("div", { class: "ck-stat-box" }, [
+        el("div", { class: "ck-stat-label", text: "已缓存视频" }),
+        el("div", { class: "ck-stat-val", id: "ck-stat-cached", text: `${stats.cachedCount || 0} 条` }),
+      ]),
+      el("div", { class: "ck-stat-box" }, [
+        el("div", { class: "ck-stat-label", text: "占用空间" }),
+        el("div", { class: "ck-stat-val", id: "ck-stat-mb", text: `${stats.totalMb || 0} MB` }),
+      ]),
+    ]),
+    el("div", { class: "ck-row" }, [
+      el("button", {
+        class: "ck-btn-primary ck-btn-sm",
+        disabled: state.pubBusy,
+        onclick: async () => {
+          state.pubBusy = true;
+          state.pubMsg = "正在构建并推送到 GitHub Pages…";
+          renderMainOnly();
+          try {
+            const res = await app.callServerTool({ name: "app_publish_gallery", arguments: { syncUpstream: false } });
+            state.pubMsg = res?.isError ? (res.content?.[0]?.text || "发布失败") : "已同步到公开画廊";
+            showToast(state.pubMsg);
+            await reloadGalleryIndex();
+          } catch (err) {
+            state.pubMsg = `发布失败：${err.message}`;
+          } finally {
+            state.pubBusy = false;
+            renderMainOnly();
+          }
+        },
+      }, [ico("cloud", "ck-ico-sm"), el("span", { text: state.pubBusy ? "发布中…" : "发布到 GitHub Pages" })]),
+      el("button", {
+        class: "ck-btn-soft ck-btn-sm",
+        onclick: () => safeOpenUrl(state.siteUrl),
+      }, [ico("external", "ck-ico-sm"), el("span", { text: "打开公开站" })]),
+      el("button", {
+        class: "ck-btn-outline ck-btn-sm ck-btn-danger-ghost",
+        onclick: async () => {
+          const res = await app.callServerTool({ name: "app_clear_video_cache", arguments: {} });
+          if (res?.structuredContent) state.cacheStats = res.structuredContent;
+          showToast(res?.content?.[0]?.text || "已清理缓存");
+          await reloadGalleryIndex();
+          renderMainOnly();
+        },
+      }, [ico("trash", "ck-ico-sm"), el("span", { text: "清理视频缓存" })]),
+      state.pubMsg ? el("span", { class: "ck-hint", text: state.pubMsg }) : null,
+    ]),
+  ]));
+
+  // Add custom item (persisted state.addForm)
+  const f = state.addForm;
+  const fInput = (key, label, ph, full = false) =>
+    el("div", { class: `ck-field ${full ? "is-full" : ""}` }, [
+      el("label", { text: label }),
+      el("input", { class: "ck-input", value: f[key], placeholder: ph, oninput: (e) => { f[key] = e.target.value; } }),
+    ]);
+
+  wrap.appendChild(el("section", { class: "ck-surface" }, [
+    el("h2", { class: "ck-h1", text: "新增自建灵感" }),
+    el("p", { class: "ck-muted", style: "margin-bottom:12px;", text: "所有字段已自动保存草稿，切换页面不会丢失。" }),
+    el("div", { class: "ck-field-grid" }, [
+      fInput("title", "标题 *", "例如：晨光窗边生活抓拍"),
+      fInput("slug", "Slug *", "英文/数字/-，如 morning-window-01"),
+      el("div", { class: "ck-field" }, [
+        el("label", { text: "类型" }),
+        el("select", { class: "ck-select", onchange: (e) => { f.kind = e.target.value; } }, [
+          el("option", { value: "video", text: "视频", selected: f.kind === "video" }),
+          el("option", { value: "image", text: "图片", selected: f.kind === "image" }),
+          el("option", { value: "remake", text: "爆款复刻", selected: f.kind === "remake" }),
+          el("option", { value: "guide", text: "创作方法", selected: f.kind === "guide" }),
+        ]),
+      ]),
+      fInput("ratio", "比例", "9:16 / 16:9 / 3:4"),
+      fInput("model", "模型", "如 Seedance 2.0 / GPT Image"),
+      fInput("tags", "标签（逗号分隔）", "写实,人像,生活感"),
+      fInput("mediaUrl", "直连媒体 URL", "https://...", true),
+      fInput("sourceUrl", "原帖链接", "https://...", true),
+      el("div", { class: "ck-field is-full" }, [
+        el("label", { text: "中文提示词" }),
+        el("textarea", { class: "ck-textarea", value: f.promptZh, placeholder: "填写中文提示词…", oninput: (e) => { f.promptZh = e.target.value; } }),
+      ]),
+      el("div", { class: "ck-field is-full" }, [
+        el("label", { text: "备注" }),
+        el("input", { class: "ck-input", value: f.notes, placeholder: "亮点说明或踩坑记录", oninput: (e) => { f.notes = e.target.value; } }),
+      ]),
+    ]),
+    el("div", { class: "ck-row", style: "margin-top:12px;" }, [
+      el("button", {
+        class: "ck-btn-primary ck-btn-sm",
+        disabled: state.addBusy,
+        onclick: async () => {
+          if (!f.slug.trim() || !f.title.trim()) { showToast("请填写标题和 Slug"); return; }
+          state.addBusy = true;
+          try {
+            const res = await app.callServerTool({
+              name: "app_add_custom_item",
+              arguments: {
+                slug: f.slug.trim(),
+                title: f.title.trim(),
+                kind: f.kind,
+                ratio: f.ratio.trim() || undefined,
+                model: f.model.trim() || undefined,
+                tags: f.tags.trim() || undefined,
+                promptZh: f.promptZh.trim() || undefined,
+                notes: f.notes.trim() || undefined,
+                mediaUrl: f.mediaUrl.trim() || undefined,
+                sourceUrl: f.sourceUrl.trim() || undefined,
+                needsRef: Boolean(f.needsRef),
+                update: true,
+              },
+            });
+            if (res?.isError) { showToast(res.content?.[0]?.text || "保存失败"); return; }
+            showToast("已保存自建灵感");
+            state.addForm = { ...state.addForm, slug: "", title: "", tags: "", promptZh: "", notes: "", mediaUrl: "", sourceUrl: "" };
+            await reloadGalleryIndex();
+            renderMainOnly();
+          } catch (err) {
+            showToast(`保存失败：${err.message}`);
+          } finally {
+            state.addBusy = false;
+          }
+        },
+      }, [ico("check", "ck-ico-sm"), el("span", { text: "保存到灵感库" })]),
+      el("label", { class: "ck-row ck-hint", style: "cursor:pointer;" }, [
+        el("input", { type: "checkbox", checked: f.needsRef, onchange: (e) => { f.needsRef = e.target.checked; } }),
+        el("span", { text: "需参考垫图" }),
+      ]),
+    ]),
+  ]));
+
+  // Core skills directory
+  const skills = state.meta?.skills || [];
+  wrap.appendChild(el("section", { class: "ck-surface" }, [
+    el("h2", { class: "ck-h1", text: "核心创作技能" }),
+    el("div", { class: "ck-skill-list" }, skills.map((sk) =>
+      el("div", { class: "ck-skill-row" }, [
+        el("div", { class: "ck-skill-info" }, [
+          el("div", { class: "ck-row" }, [
+            el("span", { class: "ck-skill-name", text: sk.name }),
+            el("span", { class: "ck-tag", text: sk.layer }),
+          ]),
+          el("div", { class: "ck-skill-desc", text: sk.summary }),
+        ]),
+        el("button", { class: "ck-btn-outline ck-btn-sm", onclick: () => openFileInAuxPane(sk.skillPath) }, [
+          ico("file", "ck-ico-sm"),
+          el("span", { text: "查看 SKILL" }),
+        ]),
+      ]),
+    )),
+  ]));
+
+  body.appendChild(wrap);
+  return body;
+}
+
+// --- Apple Quick-Look Modal (Persistent shell, zero flicker on ArrowLeft/ArrowRight) ---
+
+function releaseModalVideo() {
+  if (!state.modalVideoEl) return;
+  try {
+    state.modalVideoEl.pause();
     state.modalVideoEl.removeAttribute("src");
-    try { state.modalVideoEl.load(); } catch {}
-    state.modalVideoEl = null;
-  }
-  existing.innerHTML = "";
+    state.modalVideoEl.load();
+  } catch {}
+  state.modalVideoEl = null;
+}
+
+function closeModal() {
+  clearTimeout(modalPrefetchTimer);
+  releaseModalVideo();
+  state.modalSlug = "";
+  state.modalItem = null;
+  state.modalLoading = false;
+  const host = document.getElementById("ck-modal-root");
+  if (host) host.innerHTML = "";
+  modalShellEls = null;
+}
+
+function ensureModalShell() {
+  const host = document.getElementById("ck-modal-root");
+  if (!host) return null;
+  if (modalShellEls && host.contains(modalShellEls.scrim)) return modalShellEls;
+
+  const stage = el("div", { class: "ck-modal-stage" });
+  const prevBtn = el("button", { class: "ck-modal-nav is-prev", title: "上一条 (←)", onclick: () => stepModal(-1) }, [ico("left", "ck-ico-lg")]);
+  const nextBtn = el("button", { class: "ck-modal-nav is-next", title: "下一条 (→)", onclick: () => stepModal(1) }, [ico("right", "ck-ico-lg")]);
+  const titleEl = el("h3", { class: "ck-modal-title" });
+  const metaEl = el("div", { class: "ck-modal-meta" });
+  const scrollEl = el("div", { class: "ck-modal-scroll ck-scroll" });
+  const footEl = el("div", { class: "ck-modal-foot" });
+  const closeBtn = el("button", { class: "ck-btn-icon-sm", title: "关闭 (Esc)", onclick: closeModal }, [ico("close", "ck-ico")]);
+
+  const card = el("div", { class: "ck-modal-card", onclick: (e) => e.stopPropagation() }, [
+    stage,
+    el("div", { class: "ck-modal-side" }, [
+      el("div", { class: "ck-modal-head" }, [
+        el("div", { class: "ck-modal-title-wrap" }, [titleEl, metaEl]),
+        closeBtn,
+      ]),
+      scrollEl,
+      footEl,
+    ]),
+  ]);
+  const scrim = el("div", { class: "ck-modal-scrim", onclick: closeModal }, [card]);
+  host.innerHTML = "";
+  host.appendChild(scrim);
+  modalShellEls = { scrim, stage, prevBtn, nextBtn, titleEl, metaEl, scrollEl, footEl };
+  return modalShellEls;
+}
+
+function updateModalContent() {
+  const s = ensureModalShell();
+  if (!s) return;
   const it = state.modalItem;
   if (!it) return;
 
-  const hasMedia = it.kind !== "guide" || Boolean(it.thumbUrl || it.mediaUrl);
-  const openOrigUrl = it.remoteMediaUrl || it.mediaUrl;
-  const items = getFilteredItems();
-  const hasNav = items.length > 1;
-  let stageNode = null;
+  releaseModalVideo();
+  s.stage.innerHTML = "";
+  const idx = state.modalList.findIndex((x) => x.slug === it.slug);
+  const canStep = state.modalList.length > 1 && idx >= 0;
 
-  if (hasMedia) {
-    const view = el("div", { class: "ck-stage-view" });
-    let controlsBar = null;
+  if ((it.kind === "video" || it.kind === "remake") && it.mediaUrl) {
+    const vid = el("video", {
+      class: "ck-modal-media",
+      src: it.mediaUrl,
+      poster: it.thumbUrl || it.remoteThumbUrl || undefined,
+      autoplay: true,
+      loop: true,
+      playsinline: true,
+      muted: state.modalMuted,
+    });
+    vid.muted = state.modalMuted;
+    vid.playbackRate = state.modalRate;
+    vid.addEventListener("play", () => { state.modalPaused = false; syncPlayBtn(); });
+    vid.addEventListener("pause", () => { state.modalPaused = true; syncPlayBtn(); });
+    state.modalVideoEl = vid;
+    s.stage.appendChild(vid);
 
-    if (hasNav) {
-      view.appendChild(el("button", { class: "ck-nav-arrow prev", text: "‹", title: "上一条 (←)", onclick: (e) => { e.stopPropagation(); stepModal(-1); } }));
-      view.appendChild(el("button", { class: "ck-nav-arrow next", text: "›", title: "下一条 (→)", onclick: (e) => { e.stopPropagation(); stepModal(1); } }));
-    }
+    const playBtn = el("button", {
+      title: "播放/暂停 (Space)",
+      onclick: () => {
+        if (vid.paused) vid.play().catch(() => {});
+        else vid.pause();
+      },
+    });
+    const syncPlayBtn = () => {
+      playBtn.innerHTML = "";
+      playBtn.appendChild(ico(vid.paused ? "play" : "pause", "ck-ico-sm"));
+    };
+    syncPlayBtn();
 
-    if (it.kind === "video" && isSafeUrl(it.mediaUrl)) {
-      const loadingOverlay = el("div", { class: "ck-stage-loading" }, [
-        el("div", { class: "ck-spin" }),
-        el("span", { text: it.cached ? "读取本机缓存中…" : "首次拉取并缓存到本机 SSD…" }),
-      ]);
-      const badge = el("span", {
-        class: `ck-cache-badge ${it.cached ? "hit" : ""}`,
-        text: it.cached ? "⚡ 本机秒开" : "首次拉取并缓存中…",
-      });
-      const video = el("video", {
-        controls: true,
-        loop: true,
-        playsinline: true,
-        preload: "auto",
-        referrerpolicy: "no-referrer",
-        src: it.mediaUrl,
-        poster: isSafeUrl(it.thumbUrl) ? it.thumbUrl : undefined,
-      });
-      video.playbackRate = state.modalRate;
-      video.muted = state.modalMuted;
-      state.modalVideoEl = video;
+    const muteBtn = el("button", {
+      title: "静音切换",
+      onclick: () => {
+        state.modalMuted = !state.modalMuted;
+        vid.muted = state.modalMuted;
+        muteBtn.innerHTML = "";
+        muteBtn.appendChild(ico(state.modalMuted ? "mute" : "volume", "ck-ico-sm"));
+      },
+    }, [ico(state.modalMuted ? "mute" : "volume", "ck-ico-sm")]);
 
-      let prefetchedNext = false;
-      const scheduleNextPrefetch = () => {
-        if (prefetchedNext) return;
-        prefetchedNext = true;
-        triggerNextVideosPrefetch(it.slug);
-      };
-
-      video.addEventListener("waiting", () => { loadingOverlay.hidden = false; });
-      video.addEventListener("canplay", () => { loadingOverlay.hidden = true; });
-      video.addEventListener("playing", () => {
-        loadingOverlay.hidden = true;
-        if (!it.cached) badge.textContent = "流式播放 · 同步缓存中";
-        clearModalPrefetchTimer();
-        state.modalPrefetchTimer = setTimeout(() => {
-          scheduleNextPrefetch();
-          refreshCacheStatsUI();
-        }, 1500);
-      });
-      video.addEventListener("canplaythrough", () => {
-        loadingOverlay.hidden = true;
-        scheduleNextPrefetch();
-      });
-      video.addEventListener("error", () => {
-        if (it.remoteMediaUrl && it.remoteMediaUrl !== it.mediaUrl && !video.dataset.fallback) {
-          video.dataset.fallback = "1";
-          badge.textContent = "回退源站直连";
-          badge.classList.remove("hit");
-          video.src = it.remoteMediaUrl;
-          const pr = video.play();
-          if (pr && typeof pr.catch === "function") pr.catch(() => {});
-          return;
-        }
-        loadingOverlay.hidden = true;
-        badge.textContent = "加载失败";
-      });
-
-      const p = video.play();
-      if (p && typeof p.catch === "function") {
-        p.catch(() => {
-          if (state.modalVideoEl !== video) return;
-          video.muted = true;
-          state.modalMuted = true;
-          const p2 = video.play();
-          if (p2 && typeof p2.catch === "function") p2.catch(() => {});
-        });
-      }
-      view.append(video, loadingOverlay, badge);
-
-      const speedBtns = [0.5, 1, 1.5].map((rate) => el("button", {
-        class: `sb ${state.modalRate === rate ? "active" : ""}`,
-        text: `${rate}x`,
+    const rateBtns = [0.5, 1, 1.5].map((r) =>
+      el("button", {
+        class: state.modalRate === r ? "is-active" : "",
+        text: `${r}x`,
         onclick: () => {
-          state.modalRate = rate;
-          video.playbackRate = rate;
-          speedBtns.forEach((b) => b.classList.toggle("active", b.textContent === `${rate}x`));
+          state.modalRate = r;
+          vid.playbackRate = r;
+          rateBtns.forEach((b, bi) => b.classList.toggle("is-active", [0.5, 1, 1.5][bi] === r));
         },
-      }));
-      const muteBtn = el("button", {
-        class: "sb",
-        text: state.modalMuted ? "已静音" : "声音开",
-        onclick: () => {
-          state.modalMuted = !video.muted;
-          video.muted = state.modalMuted;
-          muteBtn.textContent = video.muted ? "已静音" : "声音开";
-        },
-      });
-      controlsBar = el("div", { class: "ck-stage-bar" }, [
-        el("div", { style: "display:flex;gap:5px;align-items:center;" }, [...speedBtns, muteBtn]),
-        el("button", { class: "sb", text: "新窗打开原片 ↗", onclick: () => safeOpenUrl(openOrigUrl) }),
-      ]);
-    } else if (it.thumbUrl || it.mediaUrl) {
-      const imgSrc = (it.kind === "image" && isSafeUrl(it.remoteMediaUrl || it.mediaUrl))
-        ? (it.remoteMediaUrl || it.mediaUrl)
-        : it.thumbUrl;
-      const imgEl = el("img", { src: imgSrc, alt: it.title, referrerpolicy: "no-referrer" });
-      if (it.remoteThumbUrl && it.remoteThumbUrl !== imgSrc && isSafeUrl(it.remoteThumbUrl)) {
-        imgEl.addEventListener("error", () => {
-          if (imgEl.dataset.fallback) return;
-          imgEl.dataset.fallback = "1";
-          imgEl.src = it.remoteThumbUrl;
-        });
-      }
-      view.appendChild(imgEl);
-      if (isSafeUrl(openOrigUrl)) {
-        controlsBar = el("div", { class: "ck-stage-bar" }, [
-          el("span", { style: "color:#94a3b8;font-size:11px;", text: "高清原图预览" }),
-          el("button", { class: "sb", text: "新窗看原图 ↗", onclick: () => safeOpenUrl(openOrigUrl) }),
-        ]);
-      }
-    }
-    stageNode = el("div", { class: "ck-stage" }, [view, controlsBar]);
+      }),
+    );
+
+    s.stage.appendChild(el("div", { class: "ck-modal-controls" }, [
+      playBtn,
+      muteBtn,
+      el("span", { style: "flex:1;" }),
+      ...rateBtns,
+    ]));
+  } else if (it.thumbUrl || it.remoteThumbUrl) {
+    const img = el("img", { class: "ck-modal-media", src: it.thumbUrl || it.remoteThumbUrl, alt: it.title });
+    if (it.remoteThumbUrl && it.remoteThumbUrl !== img.src) img.dataset.fallbackSrc = it.remoteThumbUrl;
+    s.stage.appendChild(img);
+  } else {
+    s.stage.appendChild(el("div", { class: "ck-card-ph", text: it.title }));
   }
 
-  const wb = el("div", { class: "ck-wb", id: "ck-wb-body" }, buildWorkbenchContent(it));
-  const modal = el("div", { class: `ck-modal ${hasMedia ? "" : "text-only"}` }, [stageNode, wb]);
-  const backdrop = el("div", {
-    class: "ck-backdrop",
-    onclick: (e) => { if (e.target === backdrop) closeModal(); },
-  }, [modal]);
-  existing.appendChild(backdrop);
+  if (canStep) {
+    s.stage.appendChild(s.prevBtn);
+    s.stage.appendChild(s.nextBtn);
+  }
+
+  s.titleEl.textContent = it.title || it.slug;
+  s.metaEl.innerHTML = "";
+  const badges = [
+    el("span", { class: "ck-tag", text: it.source === "custom" ? "自建" : "Muse" }),
+    it.topicZh ? el("span", { class: "ck-tag", text: it.topicZh }) : null,
+    it.ratio ? el("span", { class: "ck-tag", text: it.ratio }) : null,
+    it.model ? el("span", { class: "ck-tag", text: it.model }) : null,
+    it.cached ? el("span", { class: "ck-tag is-ok" }, [el("span", { class: "ck-dot-ok" }), el("span", { text: "本机秒播" })]) : null,
+    canStep ? el("span", { class: "ck-tag", text: `${idx + 1} / ${state.modalList.length}` }) : null,
+  ].filter(Boolean);
+  for (const b of badges) s.metaEl.appendChild(b);
+
+  s.scrollEl.innerHTML = "";
+  if (state.modalLoading && !it.promptZh && !it.promptEn) {
+    s.scrollEl.appendChild(el("div", { class: "ck-hint", text: "正在读取完整提示词…" }));
+  } else {
+    const hasZh = Boolean(it.promptZh);
+    const hasEn = Boolean(it.promptEn);
+    if (hasZh && hasEn) {
+      s.scrollEl.appendChild(el("div", { class: "ck-seg", style: "align-self:flex-start;" }, [
+        el("button", { class: `ck-seg-btn ${state.modalLang === "zh" ? "is-active" : ""}`, text: "中文", onclick: () => { state.modalLang = "zh"; updateModalContent(); } }),
+        el("button", { class: `ck-seg-btn ${state.modalLang === "en" ? "is-active" : ""}`, text: "English", onclick: () => { state.modalLang = "en"; updateModalContent(); } }),
+      ]));
+    }
+    const promptText = state.modalLang === "en" && hasEn ? it.promptEn : (it.promptZh || it.promptEn || "");
+    if (promptText) s.scrollEl.appendChild(el("div", { class: "ck-prompt-box", text: promptText }));
+    else s.scrollEl.appendChild(el("div", { class: "ck-muted", text: "暂无提示词正文，点击下方按钮可让 AI 拉片反推或整理。" }));
+    if (it.notes) {
+      s.scrollEl.appendChild(el("div", { class: "ck-surface-soft" }, [
+        el("div", { class: "ck-pop-label", text: "备注" }),
+        el("div", { class: "ck-muted", style: "white-space:pre-wrap;", text: it.notes }),
+      ]));
+    }
+  }
+
+  s.footEl.innerHTML = "";
+  const aiLine = formatAiLine(it);
+  const ctaLabel = it.kind === "remake" && it.remakeStatus !== "done"
+    ? "发给 AI 拉片复刻"
+    : it.kind === "guide" ? "发给 AI 套用" : "发给 AI 改写";
+  s.footEl.appendChild(el("button", {
+    class: "ck-btn-primary ck-btn-sm",
+    onclick: () => sendToChat(aiLine),
+  }, [ico("send", "ck-ico-sm"), el("span", { text: ctaLabel })]));
+  s.footEl.appendChild(el("button", {
+    class: "ck-btn-soft ck-btn-sm",
+    onclick: () => attachToNextMessage(aiLine),
+  }, [ico("attach", "ck-ico-sm"), el("span", { text: "挂载" })]));
+  const copySrc = (state.modalLang === "en" && it.promptEn ? it.promptEn : it.promptZh || it.promptEn || aiLine);
+  s.footEl.appendChild(el("button", {
+    class: "ck-btn-outline ck-btn-sm",
+    onclick: () => copyText(copySrc, "已复制提示词"),
+  }, [ico("copy", "ck-ico-sm"), el("span", { text: "复制" })]));
+  if (isSafeUrl(it.sourceUrl || it.urlZh)) {
+    s.footEl.appendChild(el("button", {
+      class: "ck-btn-outline ck-btn-sm",
+      onclick: () => safeOpenUrl(it.sourceUrl || it.urlZh),
+    }, [ico("external", "ck-ico-sm"), el("span", { text: "原帖" })]));
+  }
 }
 
-function renderPublishTab() {
-  const specs = state.meta?.publishSpecs || [];
-  const canMsg = Boolean(state.caps?.message);
-  const prepPrompt = "请帮我为这条成片准备多平台发布包：自动裁齐小红书、抖音、B 站、视频号、X 封面并检查安全区，各拟 2 个标题、简介与标签，然后通过 ChatCut 免费辅助上传（默认停在发布前让我确认）。";
-  return el("div", {}, [
-    el("div", { class: "ck-section" }, [
-      el("h3", { text: "多平台封面硬规格 & 爆款包装速查" }),
-      el("div", { class: "ck-note info", style: "margin-bottom:12px;" }, "固定红线：全平台只开「原创声明」，不勾「AI 生成声明」；国内 5 端默认停在发布前（handoff）或草稿箱等你扫一眼再点发布。"),
-      el("div", { class: "ck-actions", style: "margin-bottom:12px;" }, [
-        canMsg ? el("button", { class: "ck-btn primary", text: "发到当前对话：准备多平台发布包", onclick: () => sendToChat(prepPrompt) }) : null,
-        el("button", { class: canMsg ? "ck-btn" : "ck-btn primary", text: "复制发布备料口令", onclick: () => copyText(prepPrompt, "已复制多平台发布口令") }),
+function prefetchNeighbors(slug) {
+  const list = state.modalList || [];
+  const idx = list.findIndex((x) => x.slug === slug);
+  if (idx < 0) return;
+  const targets = [list[idx + 1], list[idx - 1]].filter(Boolean);
+  for (const t of targets) {
+    if (!DETAIL_CACHE.has(t.slug)) {
+      app.callServerTool({ name: "app_get_prompt_detail", arguments: { slug: t.slug } })
+        .then((res) => { if (res?.structuredContent) DETAIL_CACHE.set(t.slug, res.structuredContent); })
+        .catch(() => {});
+    }
+  }
+  const vidSlugs = targets.filter((t) => t.kind === "video" && !t.cached).map((t) => t.slug);
+  if (vidSlugs.length > 0) {
+    app.callServerTool({ name: "app_prefetch_videos", arguments: { slugs: vidSlugs, maxMb: 25 } }).catch(() => {});
+  }
+}
+
+function stepModal(delta) {
+  if (!state.modalSlug || state.modalList.length <= 1) return;
+  const idx = state.modalList.findIndex((x) => x.slug === state.modalSlug);
+  if (idx < 0) return;
+  const next = state.modalList[(idx + delta + state.modalList.length) % state.modalList.length];
+  if (next) openDetail(next.slug, state.modalList);
+}
+
+async function openDetail(slug, list = null) {
+  if (list) state.modalList = list;
+  else if (!state.modalList.some((x) => x.slug === slug)) state.modalList = getFilteredItems();
+
+  state.modalSlug = slug;
+  const cached = DETAIL_CACHE.get(slug);
+  if (cached) {
+    state.modalItem = cached;
+    state.modalLoading = false;
+    updateModalContent();
+  } else {
+    state.modalItem = state.itemsBySlug.get(slug) || { slug, title: slug };
+    state.modalLoading = true;
+    updateModalContent();
+    try {
+      const res = await app.callServerTool({ name: "app_get_prompt_detail", arguments: { slug } });
+      if (res?.structuredContent) {
+        DETAIL_CACHE.set(slug, res.structuredContent);
+        if (state.modalSlug === slug) {
+          state.modalItem = res.structuredContent;
+          state.modalLoading = false;
+          updateModalContent();
+        }
+      }
+    } catch {
+      if (state.modalSlug === slug) {
+        state.modalLoading = false;
+        updateModalContent();
+      }
+    }
+  }
+  clearTimeout(modalPrefetchTimer);
+  modalPrefetchTimer = setTimeout(() => prefetchNeighbors(slug), 180);
+}
+
+// --- Command Palette (Cmd+K / '/') ---
+
+function buildCmdResults(query) {
+  const q = query.trim().toLowerCase();
+  const hits = [];
+  const actions = [
+    { kind: "action", icon: "grid", title: "切换到 灵感库", sub: "视图", run: () => switchTab("gallery") },
+    { kind: "action", icon: "film", title: "查看 爆款复刻", sub: "灵感库", run: () => { state.gallerySub = "remake"; switchTab("gallery"); } },
+    { kind: "action", icon: "book", title: "查看 创作方法", sub: "灵感库", run: () => { state.gallerySub = "guide"; switchTab("gallery"); } },
+    { kind: "action", icon: "inbox", title: "切换到 收集箱", sub: "视图", run: () => switchTab("inbox") },
+    { kind: "action", icon: "wand", title: "打开 写实人像拼词", sub: "创作工坊", run: () => { state.craftSub = "realism"; switchTab("craft"); } },
+    { kind: "action", icon: "spark", title: "打开 MJ V9 速查", sub: "创作工坊", run: () => { state.craftSub = "mj"; switchTab("craft"); } },
+    { kind: "action", icon: "cloud", title: "打开 多平台发布规格", sub: "创作工坊", run: () => { state.craftSub = "publish"; switchTab("craft"); } },
+    { kind: "action", icon: "settings", title: "打开 设置与同步", sub: "管理", run: () => switchTab("manage") },
+  ];
+  for (const a of actions) {
+    if (!q || a.title.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q)) hits.push(a);
+  }
+  const items = state.gallery?.items || [];
+  let count = 0;
+  for (let i = 0; i < items.length && count < 18; i++) {
+    const it = items[i];
+    if (q && !it._hay.includes(q)) continue;
+    hits.push({
+      kind: "item",
+      icon: it.kind === "image" ? "image" : it.kind === "guide" ? "book" : "film",
+      title: it.title,
+      sub: it.topicZh || it.kind,
+      run: () => { openDetail(it.slug, items); },
+    });
+    count += 1;
+  }
+  return hits;
+}
+
+function renderCmdPalette() {
+  const host = document.getElementById("ck-cmd-root");
+  if (!host) return;
+  host.innerHTML = "";
+  if (!state.cmdOpen) return;
+
+  const listEl = el("div", { class: "ck-cmd-list ck-scroll" });
+  const inputEl = el("input", {
+    class: "ck-cmd-input",
+    placeholder: "搜索灵感、复刻、创作方法或快捷跳转…",
+    value: state.cmdQuery,
+  });
+
+  let curHits = [];
+  const paintList = () => {
+    curHits = buildCmdResults(state.cmdQuery);
+    if (state.cmdIdx >= curHits.length) state.cmdIdx = 0;
+    listEl.innerHTML = "";
+    if (curHits.length === 0) {
+      listEl.appendChild(el("div", { class: "ck-empty", style: "padding:24px;", text: "没有匹配结果" }));
+      return;
+    }
+    curHits.forEach((h, i) => {
+      listEl.appendChild(el("button", {
+        class: `ck-cmd-row ${i === state.cmdIdx ? "is-focus" : ""}`,
+        onmousemove: () => {
+          if (state.cmdIdx === i) return;
+          state.cmdIdx = i;
+          listEl.querySelectorAll(".ck-cmd-row").forEach((r, ri) => r.classList.toggle("is-focus", ri === i));
+        },
+        onclick: () => { closeCmd(); h.run(); },
+      }, [
+        ico(h.icon, "ck-ico-sm"),
+        el("span", { class: "ck-cmd-row-title", text: h.title }),
+        el("span", { class: "ck-cmd-row-sub", text: h.sub }),
+      ]));
+    });
+  };
+
+  inputEl.addEventListener("input", (e) => { state.cmdQuery = e.target.value; state.cmdIdx = 0; paintList(); });
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); state.cmdIdx = (state.cmdIdx + 1) % Math.max(1, curHits.length); paintList(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); state.cmdIdx = (state.cmdIdx - 1 + curHits.length) % Math.max(1, curHits.length); paintList(); }
+    else if (e.key === "Enter" && curHits[state.cmdIdx]) { e.preventDefault(); const fn = curHits[state.cmdIdx].run; closeCmd(); fn(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeCmd(); }
+  });
+
+  const scrim = el("div", { class: "ck-cmd-scrim", onclick: (e) => { if (e.target === scrim) closeCmd(); } }, [
+    el("div", { class: "ck-cmd-box" }, [
+      el("div", { class: "ck-cmd-head" }, [ico("search", "ck-ico"), inputEl, el("span", { class: "ck-kbd", text: "Esc" })]),
+      listEl,
+    ]),
+  ]);
+  host.appendChild(scrim);
+  paintList();
+  queueMicrotask(() => inputEl.focus());
+}
+
+function openCmd() {
+  closePopovers();
+  state.cmdOpen = true;
+  state.cmdQuery = "";
+  state.cmdIdx = 0;
+  renderCmdPalette();
+}
+
+function closeCmd() {
+  state.cmdOpen = false;
+  renderCmdPalette();
+}
+
+// --- Shell & Navigation ---
+
+function switchTab(nextTab) {
+  closePopovers();
+  const n = normTab(nextTab);
+  state.tab = n.tab;
+  if (n.craftSub) state.craftSub = n.craftSub;
+  if (state.isNarrow) state.sideOpen = false;
+  renderApp();
+  if (state.tab === "inbox" && !state.inboxLoaded) loadInboxData(true);
+}
+
+function buildTopbar() {
+  const bar = el("header", { class: "ck-topbar" });
+  bar.appendChild(el("button", {
+    class: "ck-btn-icon",
+    title: "展开/收起侧栏",
+    onclick: () => toggleSidebar(),
+  }, [ico("sidebar", "ck-ico")]));
+
+  if (state.tab === "gallery") {
+    bar.appendChild(el("div", { class: "ck-seg" }, [
+      el("button", {
+        class: `ck-seg-btn ${state.gallerySub === "inspiration" ? "is-active" : ""}`,
+        text: "灵感",
+        onclick: () => { state.gallerySub = "inspiration"; closePopovers(); renderApp(); },
+      }),
+      el("button", {
+        class: `ck-seg-btn ${state.gallerySub === "remake" ? "is-active" : ""}`,
+        text: "复刻",
+        onclick: () => { state.gallerySub = "remake"; closePopovers(); renderApp(); },
+      }),
+      el("button", {
+        class: `ck-seg-btn ${state.gallerySub === "guide" ? "is-active" : ""}`,
+        text: "方法",
+        onclick: () => { state.gallerySub = "guide"; closePopovers(); renderApp(); },
+      }),
+    ]));
+    bar.appendChild(el("div", { class: "ck-topbar-spacer" }));
+    const searchInput = el("input", {
+      id: "ck-search",
+      class: "ck-search-input",
+      placeholder: "搜索…",
+      value: state.q,
+      oninput: (e) => {
+        state.q = e.target.value;
+        clearBtn.style.display = state.q ? "inline-flex" : "none";
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(renderGalleryResults, 60);
+      },
+    });
+    const clearBtn = el("button", {
+      class: "ck-search-clear",
+      style: `display:${state.q ? "inline-flex" : "none"};`,
+      title: "清空搜索",
+      onclick: () => { state.q = ""; searchInput.value = ""; clearBtn.style.display = "none"; renderGalleryResults(); },
+    }, [ico("close", "ck-ico-sm")]);
+    bar.appendChild(el("div", { class: "ck-search-wrap" }, [
+      el("span", { class: "ck-search-ico" }, [ico("search", "ck-ico-sm")]),
+      searchInput,
+      clearBtn,
+    ]));
+    if (state.gallerySub !== "guide") {
+      bar.appendChild(el("button", {
+        class: "ck-btn-icon",
+        title: "筛选",
+        onclick: (e) => {
+          e.stopPropagation();
+          state.inboxCfgOpen = false;
+          state.filterOpen = !state.filterOpen;
+          renderFilterPopover();
+        },
+      }, [
+        ico("filter", "ck-ico"),
+        el("span", { id: "ck-filter-dot", class: "ck-filter-dot", style: `display:${activeFilterCount() > 0 ? "block" : "none"};` }),
+      ]));
+    }
+  } else if (state.tab === "inbox") {
+    bar.appendChild(el("div", { class: "ck-seg" }, [
+      ["unread", "待审"],
+      ["approved", "已收录"],
+      ["rejected", "已忽略"],
+      ["all", "全部"],
+    ].map(([k, lbl]) => el("button", {
+      class: `ck-seg-btn ${state.inboxFilter === k ? "is-active" : ""}`,
+      text: lbl,
+      onclick: () => { state.inboxFilter = k; loadInboxData(true); renderApp(); },
+    }))));
+    bar.appendChild(el("div", { class: "ck-topbar-spacer" }));
+    bar.appendChild(el("button", {
+      class: "ck-btn-icon",
+      title: "拉取待处理元信息",
+      onclick: async () => {
+        showToast("正在拉取元信息…");
+        const res = await app.callServerTool({ name: "app_enrich_inbox", arguments: {} });
+        showToast(res?.content?.[0]?.text || "拉取完成");
+        await loadInboxData(true);
+      },
+    }, [ico("refresh", "ck-ico")]));
+    bar.appendChild(el("button", {
+      class: "ck-btn-icon",
+      title: "云端 Worker 设置",
+      onclick: (e) => {
+        e.stopPropagation();
+        state.filterOpen = false;
+        state.inboxCfgOpen = !state.inboxCfgOpen;
+        renderInboxCfgPopover();
+      },
+    }, [ico("settings", "ck-ico")]));
+  } else if (state.tab === "craft") {
+    bar.appendChild(el("div", { class: "ck-seg" }, [
+      ["realism", "写实人像"],
+      ["mj", "MJ V9 速查"],
+      ["publish", "多平台发布"],
+    ].map(([k, lbl]) => el("button", {
+      class: `ck-seg-btn ${state.craftSub === k ? "is-active" : ""}`,
+      text: lbl,
+      onclick: () => { state.craftSub = k; renderApp(); },
+    }))));
+    bar.appendChild(el("div", { class: "ck-topbar-spacer" }));
+  } else {
+    bar.appendChild(el("span", { class: "ck-topbar-title", text: "设置与同步" }));
+    bar.appendChild(el("div", { class: "ck-topbar-spacer" }));
+  }
+
+  return bar;
+}
+
+function buildSidebar() {
+  const unread = state.inboxCounts?.unread || 0;
+  const navBtn = (tabId, iconName, label, badge = null) =>
+    el("button", {
+      class: `ck-nav-item ${state.tab === tabId ? "is-active" : ""}`,
+      onclick: () => switchTab(tabId),
+    }, [
+      ico(iconName, "ck-ico"),
+      el("span", { text: label }),
+      badge,
+    ]);
+
+  return el("aside", { class: "ck-sidebar" }, [
+    el("div", { class: "ck-brand" }, [
+      logoNode(),
+      el("span", { class: "ck-brand-title", text: "AI 创作套件" }),
+      el("span", { class: "ck-brand-ver", text: state.meta?.version || "2.1.0" }),
+    ]),
+    el("nav", { class: "ck-nav" }, [
+      navBtn("gallery", "grid", "灵感库", el("span", { class: "ck-nav-badge is-muted", text: state.gallery?.total ? String(state.gallery.total) : "" })),
+      navBtn("inbox", "inbox", "收集箱", el("span", {
+        class: "ck-nav-badge",
+        "data-ck-inbox-badge": "1",
+        style: `display:${unread > 0 ? "inline-flex" : "none"};`,
+        text: unread > 0 ? String(unread) : "",
+      })),
+      navBtn("craft", "wand", "创作工坊"),
+    ]),
+    el("div", { class: "ck-side-foot" }, [
+      navBtn("manage", "settings", "设置与同步", (() => {
+        const pu = state.meta?.pluginUpdate;
+        const showDot = Boolean(pu?.needsRestart || pu?.status === "error" || pu?.status === "dirty");
+        return showDot ? el("span", { class: "ck-nav-dot", title: pu.summary || "更新提示" }) : null;
+      })()),
+      el("button", { class: "ck-cmd-trigger", onclick: openCmd }, [
+        ico("search", "ck-ico-sm"),
+        el("span", { text: "快速检索" }),
+        el("span", { class: "ck-kbd", text: "⌘K" }),
       ]),
-      el("div", { class: "ck-grid-2" }, specs.map((sp) => el("div", { class: "ck-skill-card" }, [
-        el("div", { class: "ck-skill-layer", text: sp.ratio }),
-        el("div", { class: "ck-skill-name", text: sp.platform }),
-        el("div", { class: "ck-note warn", style: "font-size:11.5px;padding:6px 8px;", text: `安全区：${sp.safeZone}` }),
-        el("div", { class: "ck-skill-desc", text: `封面：${sp.coverTip}\n标题/简介：${sp.copyTip}` }),
-        el("div", { style: "font-size:11px;color:var(--ck-text-3);", text: `通道：${sp.channel}` }),
-      ]))),
     ]),
   ]);
 }
 
-async function loadInboxData() {
+function buildUpdateBanner() {
+  const pu = state.meta?.pluginUpdate;
+  if (!pu?.needsRestart || state.updateBannerDismissed) return null;
+  const ver = pu.version || state.meta?.version || "";
+  return el("div", { id: "ck-update-banner", class: "ck-update-banner", role: "status" }, [
+    ico("refresh", "ck-ico-sm"),
+    el("span", {
+      class: "ck-update-banner-text",
+      text: `已自动更新到 v${ver}，重启 Antigravity 即可启用最新后端`,
+    }),
+    el("button", {
+      class: "ck-btn-icon-sm",
+      title: "关闭提示",
+      onclick: () => {
+        state.updateBannerDismissed = true;
+        const bn = document.getElementById("ck-update-banner");
+        if (bn) bn.remove();
+      },
+    }, [ico("close", "ck-ico-sm")]),
+  ]);
+}
+
+function renderMainOnly() {
+  const main = document.getElementById("ck-main");
+  if (!main) { renderApp(); return; }
+  const oldBody = document.getElementById("ck-body");
+  let nextBody;
+  if (state.tab === "inbox") nextBody = buildInboxView();
+  else if (state.tab === "craft") nextBody = buildCraftView();
+  else if (state.tab === "manage") nextBody = buildManageView();
+  else nextBody = buildGalleryView();
+  if (oldBody) main.replaceChild(nextBody, oldBody);
+  else main.appendChild(nextBody);
+}
+
+function renderApp() {
+  const root = document.getElementById("root");
+  if (!root) return;
+
+  const shell = el("div", {
+    id: "ck-shell",
+    class: `ck-shell ${state.isNarrow ? "is-narrow" : ""} ${state.sideOpen ? "is-side-open" : ""}`,
+  }, [
+    el("div", { class: "ck-side-scrim", onclick: () => toggleSidebar(false) }),
+    buildSidebar(),
+    el("div", { id: "ck-main", class: "ck-main" }, [
+      buildTopbar(),
+      buildUpdateBanner(),
+      state.tab === "inbox" ? buildInboxView()
+        : state.tab === "craft" ? buildCraftView()
+        : state.tab === "manage" ? buildManageView()
+        : buildGalleryView(),
+    ]),
+  ]);
+
+  root.innerHTML = "";
+  root.appendChild(shell);
+  if (!document.getElementById("ck-popover-root")) document.body.appendChild(el("div", { id: "ck-popover-root" }));
+  if (!document.getElementById("ck-modal-root")) document.body.appendChild(el("div", { id: "ck-modal-root" }));
+  if (!document.getElementById("ck-cmd-root")) document.body.appendChild(el("div", { id: "ck-cmd-root" }));
+  updateUnreadBadges();
+  if (state.filterOpen) renderFilterPopover();
+  if (state.inboxCfgOpen) renderInboxCfgPopover();
+  if (state.cmdOpen) renderCmdPalette();
+  if (state.modalSlug && state.modalItem) updateModalContent();
+}
+
+// --- Data loading (Non-blocking startup!) ---
+
+async function reloadGalleryIndex() {
+  const res = await app.callServerTool({ name: "app_get_gallery_index", arguments: {} });
+  if (res?.structuredContent) {
+    state.gallery = res.structuredContent;
+    prepareGalleryItems(res.structuredContent.items || []);
+    if (res.structuredContent.siteUrl) state.siteUrl = res.structuredContent.siteUrl;
+    if (res.structuredContent.cacheStats) state.cacheStats = res.structuredContent.cacheStats;
+    DETAIL_CACHE.clear();
+  }
+}
+
+async function loadInboxData(rerenderIfActive = false) {
+  if (state.inboxBusy) return;
+  state.inboxBusy = true;
   try {
     const res = await app.callServerTool({
       name: "app_get_inbox",
       arguments: { status: state.inboxFilter, limit: 80 },
     });
     if (res?.structuredContent?.ok) {
-      state.inbox = res.structuredContent;
-    } else if (res?.isError) {
-      state.inboxErr = true;
-      state.inboxMsg = res.content?.[0]?.text || "读取收集箱失败";
+      const sc = res.structuredContent;
+      state.inboxItems = sc.items || [];
+      state.inboxCounts = sc.counts || state.inboxCounts;
+      state.inboxMode = sc.mode || "local";
+      state.inboxConfigured = Boolean(sc.configured);
+      state.inboxWorkerUrl = sc.workerUrl || "";
+      state.inboxLoaded = true;
+      updateUnreadBadges();
+      if (rerenderIfActive && state.tab === "inbox") renderMainOnly();
     }
-  } catch (err) {
-    state.inboxErr = true;
-    state.inboxMsg = `读取收集箱失败：${err.message}`;
-  }
-}
-
-function renderInboxTab() {
-  const canMsg = Boolean(state.caps?.message);
-  const inbox = state.inbox;
-  const counts = inbox?.counts || { pending: 0, ready: 0, approved: 0, rejected: 0, unread: 0 };
-  const items = inbox?.items || [];
-  const platMap = { x: "X", douyin: "抖音", xiaohongshu: "小红书", bilibili: "B站", web: "网页" };
-  const statusLabel = (s) => (s === "pending" ? "⏳ 待整理" : s === "ready" ? "🆕 新增待审" : s === "approved" ? "✅ 已收录" : "已忽略");
-
-  const capInput = el("textarea", {
-    placeholder: "粘贴抖音分享口令、X 链接、小红书链接或网页地址（不用手动删乱码）…",
-    style: "min-height:66px;",
-  });
-  const capNote = el("input", { type: "text", placeholder: "可选备注（例如：这个转场很牛 / 光影参考）" });
-
-  const handleCapture = async (e) => {
-    e.preventDefault();
-    const raw = capInput.value.trim();
-    if (!raw) {
-      state.inboxErr = true;
-      state.inboxMsg = "请先粘贴分享文案或链接";
-      render();
-      return;
-    }
-    state.inboxBusy = true;
-    state.inboxErr = false;
-    state.inboxMsg = "正在收进收集箱并抓标题/封面…";
-    render();
-    try {
-      const res = await app.callServerTool({
-        name: "app_capture_link",
-        arguments: { rawText: raw, note: capNote.value.trim() || undefined },
-      });
-      if (res?.isError) {
-        state.inboxErr = true;
-        state.inboxMsg = res.content?.[0]?.text || "收集失败";
-      } else {
-        state.inboxErr = false;
-        state.inboxMsg = res?.content?.[0]?.text || "已收进收集箱";
-        capInput.value = "";
-        capNote.value = "";
-        await loadInboxData();
-        showToast("已收进收集箱");
-      }
-    } catch (err) {
-      state.inboxErr = true;
-      state.inboxMsg = `收集异常：${err.message}`;
-    } finally {
-      state.inboxBusy = false;
-      render();
-    }
-  };
-
-  const handleRefresh = async () => {
-    state.inboxBusy = true;
-    state.inboxMsg = "正在刷新收集箱…";
-    state.inboxErr = false;
-    render();
-    await loadInboxData();
+  } catch {
+    state.inboxLoaded = true;
+  } finally {
     state.inboxBusy = false;
-    state.inboxMsg = "";
-    render();
-  };
-
-  const handleEnrich = async () => {
-    state.inboxBusy = true;
-    state.inboxErr = false;
-    state.inboxMsg = "正在自动整理待处理链接…";
-    render();
-    try {
-      const res = await app.callServerTool({ name: "app_enrich_inbox", arguments: {} });
-      state.inboxErr = Boolean(res?.isError);
-      state.inboxMsg = res?.content?.[0]?.text || "整理完成";
-      await loadInboxData();
-      showToast("收集箱整理完成");
-    } catch (err) {
-      state.inboxErr = true;
-      state.inboxMsg = `整理异常：${err.message}`;
-    } finally {
-      state.inboxBusy = false;
-      render();
-    }
-  };
-
-  const renderApproveForm = (it) => {
-    const fTitle = el("input", { type: "text", value: it.title || "" });
-    const fSlug = el("input", {
-      type: "text",
-      placeholder: "留空自动生成英文短标识",
-      value: it.approvedSlug || "",
-    });
-    const fKind = el("select", {}, [
-      el("option", { value: "video", selected: it.kind === "video", text: "视频灵感" }),
-      el("option", { value: "image", selected: it.kind === "image", text: "图片风格" }),
-      el("option", { value: "guide", selected: !it.kind || it.kind === "guide", text: "创作方法 / 笔记" }),
-    ]);
-    const fRatio = el("input", { type: "text", value: it.ratio || (it.platform === "douyin" ? "9:16" : "") });
-    const fModel = el("input", { type: "text", value: it.modelName || "" });
-    const fTags = el("input", { type: "text", value: Array.isArray(it.tags) ? it.tags.join(",") : "" });
-    const fPrompt = el("textarea", { style: "min-height:80px;" });
-    fPrompt.value = it.promptZh || "";
-    const fNotes = el("textarea", { style: "min-height:66px;" });
-    fNotes.value = it.notes || [it.note ? `我的备注：${it.note}` : "", it.rawContent || ""].filter(Boolean).join("\n");
-
-    const submitApprove = async (e) => {
-      e.preventDefault();
-      const title = fTitle.value.trim();
-      if (!title) { showToast("请先填写中文标题"); return; }
-      const slug = fSlug.value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || `${it.platform || "item"}-${(it.id || Date.now().toString(36)).slice(0, 8)}`;
-      state.inboxBusy = true;
-      state.inboxMsg = `正在批准收录「${title}」…`;
-      state.inboxErr = false;
-      render();
-      try {
-        const res = await app.callServerTool({
-          name: "app_approve_inbox_item",
-          arguments: {
-            id: it.id,
-            slug,
-            title,
-            kind: fKind.value,
-            ratio: fRatio.value.trim() || undefined,
-            model: fModel.value.trim() || undefined,
-            tags: fTags.value.trim() || undefined,
-            promptZh: fPrompt.value.trim() || undefined,
-            notes: fNotes.value.trim() || undefined,
-            mediaUrl: it.mediaUrl || undefined,
-            sourceUrl: it.url || undefined,
-            thumbUrl: it.thumbUrl || undefined,
-          },
-        });
-        if (res?.isError) {
-          state.inboxErr = true;
-          state.inboxMsg = res.content?.[0]?.text || "批准收录失败";
-        } else {
-          state.inboxEditId = "";
-          state.inboxErr = false;
-          state.inboxMsg = `已批准收录「${title}」，已进入灵感库！`;
-          await Promise.all([loadAllData(), loadInboxData()]);
-          showToast("已批准并加入灵感库");
-        }
-      } catch (err) {
-        state.inboxErr = true;
-        state.inboxMsg = `批准异常：${err.message}`;
-      } finally {
-        state.inboxBusy = false;
-        render();
-      }
-    };
-
-    return el("form", { class: "ck-approve-panel", onsubmit: submitApprove }, [
-      el("div", { style: "font-size:12.5px;font-weight:700;margin-bottom:8px;", text: "确认入库信息（批准后进入自建灵感）" }),
-      el("div", { class: "ck-grid-2" }, [
-        el("div", { class: "ck-field" }, [el("label", { text: "中文标题 *" }), fTitle]),
-        el("div", { class: "ck-field" }, [el("label", { text: "英文 slug（可选）" }), fSlug]),
-        el("div", { class: "ck-field" }, [el("label", { text: "类型" }), fKind]),
-        el("div", { class: "ck-field" }, [el("label", { text: "画幅比例" }), fRatio]),
-        el("div", { class: "ck-field" }, [el("label", { text: "模型 / 工具" }), fModel]),
-        el("div", { class: "ck-field" }, [el("label", { text: "标签（逗号分隔）" }), fTags]),
-      ]),
-      el("div", { class: "ck-field" }, [el("label", { text: "中文提示词（没有可留空只写笔记）" }), fPrompt]),
-      el("div", { class: "ck-field" }, [el("label", { text: "拉片要点 / 创作笔记" }), fNotes]),
-      el("div", { class: "ck-actions" }, [
-        el("button", { type: "submit", class: "ck-btn primary", disabled: state.inboxBusy, text: "确认批准加入灵感库" }),
-        el("button", { type: "button", class: "ck-btn", text: "取消", onclick: () => { state.inboxEditId = ""; render(); } }),
-      ]),
-    ]);
-  };
-
-  const cfgUrl = el("input", { type: "text", placeholder: "https://your-inbox.workers.dev", value: inbox?.workerUrl || "" });
-  const cfgTok = el("input", { type: "password", placeholder: "粘贴 INBOX_TOKEN（保存后仅留在本机 0600 文件）" });
-  const handleSaveCfg = async (e) => {
-    e.preventDefault();
-    try {
-      const res = await app.callServerTool({
-        name: "app_save_inbox_config",
-        arguments: { workerUrl: cfgUrl.value.trim(), token: cfgTok.value.trim() },
-      });
-      state.inboxCfgMsg = res?.content?.[0]?.text || "已保存";
-      if (!res?.isError) {
-        cfgTok.value = "";
-        await loadInboxData();
-        showToast("云端收集箱已连接");
-      }
-    } catch (err) {
-      state.inboxCfgMsg = `保存失败：${err.message}`;
-    }
-    render();
-  };
-
-  return el("div", {}, [
-    el("div", { class: "ck-section" }, [
-      el("h3", {}, [
-        document.createTextNode("随手收链接 / 分享口令"),
-        el("span", {
-          class: `ck-pill ${inbox?.configured ? "ok" : ""}`,
-          text: inbox?.configured ? "☁️ 已连云端收集箱" : "本地收集模式",
-        }),
-      ]),
-      el("form", { onsubmit: handleCapture }, [
-        el("div", { class: "ck-field" }, [capInput]),
-        el("div", { class: "ck-grid-2", style: "align-items:center;" }, [
-          capNote,
-          el("div", { class: "ck-actions" }, [
-            el("button", { type: "submit", class: "ck-btn primary", disabled: state.inboxBusy, text: "丢进收集箱" }),
-            el("button", { type: "button", class: "ck-btn", disabled: state.inboxBusy, text: "立即整理待审", onclick: handleEnrich }),
-            el("button", { type: "button", class: "ck-btn", disabled: state.inboxBusy, text: "刷新", onclick: handleRefresh }),
-          ]),
-        ]),
-      ]),
-      state.inboxMsg ? el("div", { class: `ck-note ${state.inboxErr ? "warn" : "ok"}`, style: "margin-top:8px;", text: state.inboxMsg }) : null,
-    ]),
-
-    el("div", { class: "ck-section" }, [
-      el("div", { class: "ck-actions", style: "justify-content:space-between;margin-bottom:10px;" }, [
-        el("div", { class: "ck-actions" }, [
-          ["unread", `待审新增 (${counts.unread})`],
-          ["approved", `已批准收录 (${counts.approved})`],
-          ["rejected", `已忽略 (${counts.rejected})`],
-          ["all", "全部"],
-        ].map(([k, label]) => el("button", {
-          class: `ck-btn sm ${state.inboxFilter === k ? "primary" : ""}`,
-          text: label,
-          onclick: async () => { state.inboxFilter = k; await loadInboxData(); render(); },
-        }))),
-        el("span", { style: "font-size:11.5px;color:var(--ck-text-3);", text: "先审后入：只有点「确认批准」才会进入灵感库" }),
-      ]),
-      !items.length
-        ? el("div", { class: "ck-empty" }, [
-            el("h3", { text: "这个分组暂时是空的" }),
-            el("p", { text: state.inboxFilter === "unread" ? "去手机抖音/X 点分享收几条，或在上面直接粘贴链接。" : "切换筛选查看其他记录。" }),
-          ])
-        : el("div", { class: "ck-inbox-list" }, items.map((it) => el("div", { class: "ck-inbox-card" }, [
-            it.thumbProxyUrl && isSafeUrl(it.thumbProxyUrl)
-              ? el("img", {
-                  class: "ck-inbox-thumb",
-                  src: it.thumbProxyUrl,
-                  alt: it.title || "",
-                  onerror: (e) => { e.target.style.display = "none"; },
-                })
-              : null,
-            el("div", { class: "ck-inbox-body" }, [
-              el("div", { class: "ck-inbox-title", text: it.title || it.rawText || it.url || "未命名灵感" }),
-              el("div", { class: "ck-inbox-meta" }, [
-                el("span", { class: `ck-pill ${it.status === "ready" || it.status === "pending" ? "new" : it.status === "approved" ? "ok" : ""}`, text: statusLabel(it.status) }),
-                el("span", { class: "ck-pill", text: platMap[it.platform] || it.platform || "网页" }),
-                it.author ? el("span", { text: it.author }) : null,
-                it.modelName ? el("span", { class: "ck-pill", text: it.modelName }) : null,
-                it.createdAt ? el("span", { text: it.createdAt.slice(0, 16).replace("T", " ") }) : null,
-              ]),
-              it.note ? el("div", { class: "ck-note info", style: "padding:5px 8px;font-size:11.5px;", text: `备注：${it.note}` }) : null,
-              (it.promptZh || it.notes || it.rawContent)
-                ? el("div", { class: "ck-inbox-text", text: it.promptZh || it.notes || it.rawContent })
-                : null,
-              el("div", { class: "ck-actions" }, [
-                it.status !== "approved"
-                  ? el("button", {
-                      class: "ck-btn sm primary",
-                      text: state.inboxEditId === it.id ? "收起编辑" : "编辑并批准收录",
-                      onclick: () => { state.inboxEditId = state.inboxEditId === it.id ? "" : it.id; render(); },
-                    })
-                  : (it.approvedSlug ? el("button", { class: "ck-btn sm", text: "在画廊中查看", onclick: () => { state.tab = "gallery"; state.q = it.approvedSlug; render(); } }) : null),
-                canMsg ? el("button", {
-                  class: "ck-btn sm",
-                  text: "发给 AI 提炼提示词",
-                  onclick: () => sendToChat(`请帮我分析并提炼这条从收集箱挑出的灵感，整理成中文标题、标签、拉片要点和可复用中文提示词（若原帖无提示词就拆解镜头与思路）：\n- 平台：${platMap[it.platform] || it.platform}\n- 链接：${it.url || "无"}\n- 标题：${it.title || ""}\n- 备注：${it.note || "无"}\n- 原文：\n${(it.rawContent || it.notes || it.rawText || "").slice(0, 1600)}`),
-                }) : null,
-                it.url && isSafeUrl(it.url) ? el("button", { class: "ck-btn sm", text: "打开原帖 ↗", onclick: () => safeOpenUrl(it.url) }) : null,
-                it.status !== "rejected" && it.status !== "approved"
-                  ? el("button", {
-                      class: "ck-btn sm",
-                      text: "忽略",
-                      onclick: async () => {
-                        await app.callServerTool({ name: "app_reject_inbox_item", arguments: { id: it.id } });
-                        await loadInboxData();
-                        showToast("已移入已忽略");
-                        render();
-                      },
-                    })
-                  : null,
-              ]),
-              state.inboxEditId === it.id ? renderApproveForm(it) : null,
-            ]),
-          ]))),
-    ]),
-
-    el("div", { class: "ck-section" }, [
-      el("div", { class: "ck-actions", style: "justify-content:space-between;" }, [
-        el("h3", { style: "margin:0;", text: "手机云端收集箱配置（可选，仅存本机）" }),
-        el("button", {
-          class: "ck-btn sm",
-          text: state.inboxCfgOpen ? "收起" : "展开配置",
-          onclick: () => { state.inboxCfgOpen = !state.inboxCfgOpen; render(); },
-        }),
-      ]),
-      state.inboxCfgOpen ? el("form", { onsubmit: handleSaveCfg, style: "margin-top:10px;" }, [
-        el("div", { class: "ck-grid-2" }, [
-          el("div", { class: "ck-field" }, [el("label", { text: "Cloudflare Worker 地址" }), cfgUrl]),
-          el("div", { class: "ck-field" }, [el("label", { text: "私有访问口令（INBOX_TOKEN）" }), cfgTok]),
-        ]),
-        el("div", { class: "ck-actions" }, [
-          el("button", { type: "submit", class: "ck-btn primary", text: "保存并连接" }),
-          inbox?.workerUrl ? el("button", { type: "button", class: "ck-btn", text: "打开手机收集箱网页 ↗", onclick: () => safeOpenUrl(inbox.workerUrl) }) : null,
-        ]),
-        state.inboxCfgMsg ? el("div", { class: "ck-note info", style: "margin-top:8px;", text: state.inboxCfgMsg }) : null,
-      ]) : null,
-    ]),
-  ]);
-}
-
-function render() {
-  const root = document.getElementById("ck-root");
-  if (!root) return;
-  root.innerHTML = "";
-  const unreadCount = state.inbox?.counts?.unread || 0;
-
-  const header = el("header", { class: "ck-header" }, [
-    el("div", { class: "ck-header-inner" }, [
-      el("div", { class: "ck-brand" }, [
-        logoSvgNode(),
-        el("span", { class: "ck-brand-name", text: "AI 创作套件" }),
-        el("span", { class: "ck-count-pill", text: `${state.gallery?.total ?? "…"}` }),
-      ]),
-      el("nav", { class: "ck-tabs" }, [
-        ["gallery", "灵感画廊"],
-        ["inbox", "收集箱"],
-        ["realism", "写实手艺"],
-        ["mj", "MJ V9 速查"],
-        ["publish", "多平台发布"],
-        ["manage", "管理与扩容"],
-      ].map(([id, label]) => el("button", {
-        class: `ck-tab ${state.tab === id ? "active" : ""}`,
-        onclick: async () => {
-          state.tab = id;
-          if (id === "inbox") {
-            render();
-            await loadInboxData();
-          }
-          render();
-        },
-      }, [
-        document.createTextNode(label),
-        id === "inbox" && unreadCount > 0 ? el("span", { class: "ck-tab-badge", text: `${unreadCount}` }) : null,
-      ]))),
-    ]),
-  ]);
-
-  let body;
-  if (state.loading) {
-    body = el("div", { class: "ck-empty", style: "margin-top:24px;" }, [
-      el("h3", { text: "正在加载 AI 创作套件…" }),
-      el("p", { text: "读取灵感库与创作模板中" }),
-    ]);
-  } else if (state.tab === "inbox") {
-    body = renderInboxTab();
-  } else if (state.tab === "realism") {
-    body = renderRealismTab();
-  } else if (state.tab === "mj") {
-    body = renderMjTab();
-  } else if (state.tab === "publish") {
-    body = renderPublishTab();
-  } else if (state.tab === "manage") {
-    body = renderManageTab();
-  } else {
-    body = renderGalleryTab();
   }
-
-  root.appendChild(header);
-  root.appendChild(el("main", { class: "ck-main" }, [body]));
-  root.appendChild(el("div", { id: "ck-modal-root" }));
-  renderModal();
 }
 
 async function loadAllData() {
@@ -2431,56 +2028,113 @@ async function loadAllData() {
   ]);
   if (idxRes?.structuredContent) {
     state.gallery = idxRes.structuredContent;
+    prepareGalleryItems(idxRes.structuredContent.items || []);
     if (idxRes.structuredContent.siteUrl) state.siteUrl = idxRes.structuredContent.siteUrl;
     if (idxRes.structuredContent.cacheStats) state.cacheStats = idxRes.structuredContent.cacheStats;
   }
   if (metaRes?.structuredContent) {
     state.meta = metaRes.structuredContent;
   }
-  await loadInboxData();
   state.loading = false;
+  renderApp();
+  const pu = state.meta?.pluginUpdate;
+  if (pu?.status === "updated" && !pu.needsRestart && pu.to && state.updateToastShownKey !== pu.to) {
+    state.updateToastShownKey = pu.to;
+    showToast(`已自动更新到 v${pu.version || state.meta?.version || ""} 并立即生效`);
+  }
+  // Fire inbox fetch asynchronously in background so startup never blocks on Worker network
+  loadInboxData(true);
 }
+
+// --- Global Listeners ---
+
+// CSP-safe capture-phase image fallback handler (no inline onerror)
+document.addEventListener("error", (e) => {
+  const target = e.target;
+  if (target && target.tagName === "IMG" && target.dataset.fallbackSrc) {
+    const next = target.dataset.fallbackSrc;
+    delete target.dataset.fallbackSrc;
+    target.src = next;
+  }
+}, true);
+
+document.addEventListener("click", () => {
+  if (state.filterOpen || state.inboxCfgOpen) closePopovers();
+});
 
 let resizeTimer = null;
 window.addEventListener("resize", () => {
-  if (state.tab !== "gallery") return;
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(renderMasonryOnly, 140);
+  resizeTimer = setTimeout(() => {
+    const narrow = window.innerWidth < 780;
+    if (narrow !== state.isNarrow) {
+      state.isNarrow = narrow;
+      state.sideOpen = !narrow;
+      const shell = document.getElementById("ck-shell");
+      if (shell) {
+        shell.classList.toggle("is-narrow", narrow);
+        shell.classList.toggle("is-side-open", state.sideOpen);
+      }
+    }
+    if (state.tab === "gallery" && state.gallerySub !== "guide" && !state.loading) {
+      const cols = getMasonryCols();
+      if (cols !== lastMasonryCols) renderGalleryResults();
+    }
+  }, 120);
 });
+
 document.addEventListener("keydown", (e) => {
-  if (!state.modalItem) return;
   const tag = (document.activeElement && document.activeElement.tagName) || "";
   const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-  if (e.key === "Escape") { closeModal(); return; }
-  if (inInput) return;
+
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    if (state.cmdOpen) closeCmd();
+    else openCmd();
+    return;
+  }
+  if (!inInput && !state.modalSlug && !state.cmdOpen && e.key === "/") {
+    e.preventDefault();
+    openCmd();
+    return;
+  }
+  if (e.key === "Escape") {
+    if (state.cmdOpen) { closeCmd(); return; }
+    if (state.modalSlug) { closeModal(); return; }
+    if (state.filterOpen || state.inboxCfgOpen) { closePopovers(); return; }
+  }
+  if (!state.modalSlug || inInput) return;
   if (e.key === "ArrowLeft") { e.preventDefault(); stepModal(-1); }
   else if (e.key === "ArrowRight") { e.preventDefault(); stepModal(1); }
   else if (e.key === " " && state.modalVideoEl) {
     e.preventDefault();
-    if (state.modalVideoEl.paused) {
-      const p = state.modalVideoEl.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    } else {
-      state.modalVideoEl.pause();
-    }
+    if (state.modalVideoEl.paused) state.modalVideoEl.play().catch(() => {});
+    else state.modalVideoEl.pause();
   }
 });
 
-injectStyles();
-document.body.innerHTML = `<div id="ck-root"></div>`;
-render();
+// Initial paint
+renderApp();
 
-// Register handlers BEFORE connect() so no host notification is missed.
+// Register host callbacks BEFORE connect()
 app.ontoolinput = ({ arguments: args }) => {
-  if (args?.tab && ["gallery", "inbox", "realism", "mj", "publish", "manage"].includes(args.tab)) state.tab = args.tab;
+  if (args?.tab) {
+    const n = normTab(args.tab);
+    state.tab = n.tab;
+    if (n.craftSub) state.craftSub = n.craftSub;
+  }
   if (typeof args?.query === "string") state.q = args.query;
 };
 app.ontoolresult = (result) => {
   const sc = result?.structuredContent;
-  if (sc?.tab && ["gallery", "inbox", "realism", "mj", "publish", "manage"].includes(sc.tab)) state.tab = sc.tab;
+  if (sc?.tab) {
+    const n = normTab(sc.tab);
+    state.tab = n.tab;
+    if (n.craftSub) state.craftSub = n.craftSub;
+  }
   if (typeof sc?.query === "string" && sc.query) state.q = sc.query;
   if (sc?.slug) queueMicrotask(() => openDetail(sc.slug));
-  if (!state.loading) render();
+  if (!state.loading) renderApp();
 };
 app.onhostcontextchanged = (ctx) => applyTheme(ctx);
 
@@ -2492,6 +2146,6 @@ try {
   await loadAllData();
 } catch (err) {
   state.loading = false;
+  renderApp();
   showToast(`加载数据失败：${err.message}`);
 }
-render();

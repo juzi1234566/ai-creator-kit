@@ -3262,8 +3262,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path2) {
-      let input2 = path2;
+    function removeDotSegments(path3) {
+      let input2 = path3;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -3337,11 +3337,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path2) {
-      if (path2 === "" || path2[0] === "/") {
-        return removeDotSegments(path2);
+    function removeDotSegmentsRelative(path3) {
+      if (path3 === "" || path3[0] === "/") {
+        return removeDotSegments(path3);
       }
-      const segments = path2.split("/");
+      const segments = path3.split("/");
       const last = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -3704,8 +3704,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path2 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path2 && path2 !== "/" ? path2 : void 0;
+        const path3 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path3 && path3 !== "/" ? path3 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7242,12 +7242,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs2, exportName) {
+    function addFormats(ajv, list, fs3, exportName) {
       var _a3;
       var _b;
       (_a3 = (_b = ajv.opts.code).formats) !== null && _a3 !== void 0 ? _a3 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs2[f]);
+        ajv.addFormat(f, fs3[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -7256,15 +7256,15 @@ var require_dist = __commonJS({
 });
 
 // server.mjs
-import fs from "node:fs";
-import path from "node:path";
+import fs2 from "node:fs";
+import path2 from "node:path";
 import http from "node:http";
 import crypto from "node:crypto";
-import os from "node:os";
+import os2 from "node:os";
 import { Readable } from "node:stream";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { fileURLToPath } from "node:url";
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // ../../../../../.gemini/config/plugins/ai-creator-kit/mcp-app/node_modules/zod/v3/helpers/util.js
 var util;
@@ -7640,8 +7640,8 @@ function getErrorMap() {
 
 // ../../../../../.gemini/config/plugins/ai-creator-kit/mcp-app/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path2, errorMaps, issueData } = params;
-  const fullPath = [...path2, ...issueData.path || []];
+  const { data, path: path3, errorMaps, issueData } = params;
+  const fullPath = [...path3, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -7756,11 +7756,11 @@ var errorUtil;
 
 // ../../../../../.gemini/config/plugins/ai-creator-kit/mcp-app/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path2, key) {
+  constructor(parent, value, path3, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path2;
+    this._path = path3;
     this._key = key;
   }
   get path() {
@@ -11715,10 +11715,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path2) {
-  if (!path2)
+function getElementAtPath(obj, path3) {
+  if (!path3)
     return obj;
-  return path2.reduce((acc, key) => acc?.[key], obj);
+  return path3.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -12058,11 +12058,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path2, issues) {
+function prefixIssues(path3, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path2);
+    iss.path.unshift(path3);
     return iss;
   });
 }
@@ -12524,16 +12524,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path2 = []) => {
+  const processError = (error63, path3 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path3, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
       } else {
-        const fullpath = [...path2, ...issue2.path];
+        const fullpath = [...path3, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -12572,17 +12572,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path2 = []) => {
+  const processError = (error63, path3 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path3, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
       } else {
-        const fullpath = [...path2, ...issue2.path];
+        const fullpath = [...path3, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -12621,8 +12621,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path2 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path2) {
+  const path3 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path3) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -28173,11 +28173,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path2) {
-  if (path2.length === 0) {
+function getDotPath(path3) {
+  if (path3.length === 0) {
     return "object root";
   }
-  return path2.reduce((acc, seg, index) => {
+  return path3.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -30404,13 +30404,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path2 = ref.slice(1).split("/").filter(Boolean);
-  if (path2.length === 0) {
+  const path3 = ref.slice(1).split("/").filter(Boolean);
+  if (path3.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path2[0] === defsKey) {
-    const key = path2[1] === void 0 ? void 0 : decodeJSONPointerSegment(path2[1]);
+  if (path3[0] === defsKey) {
+    const key = path3[1] === void 0 ? void 0 : decodeJSONPointerSegment(path3[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -36710,17 +36710,320 @@ var StdioServerTransport = class {
   }
 };
 
-// server.mjs
+// ../scripts/auto_update.mjs
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 var execFileAsync = promisify(execFile);
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path.dirname(__filename);
-var MCP_APP_DIR = path.basename(__dirname) === "dist" ? path.resolve(__dirname, "..") : __dirname;
-var PLUGIN_ROOT = path.resolve(MCP_APP_DIR, "..");
-var HTML_PATH = process.env.CREATOR_KIT_APP_HTML || path.join(MCP_APP_DIR, "dist", "studio.html");
-var MUSE_SKILL_DIR = path.join(PLUGIN_ROOT, "skills", "muse-prompts");
-var REALISM_SKILL_DIR = path.join(PLUGIN_ROOT, "skills", "realistic-portrait-craft");
-var MJ_SKILL_DIR = path.join(PLUGIN_ROOT, "skills", "midjourney-v9");
-var PUBLISH_SKILL_DIR = path.join(PLUGIN_ROOT, "skills", "multi-platform-publish");
+function resolvePluginRoot(dir) {
+  const base = path.basename(dir);
+  if (base === "dist") return path.resolve(dir, "..", "..");
+  if (base === "scripts") return path.resolve(dir, "..");
+  return path.resolve(dir, "..");
+}
+var PLUGIN_ROOT = resolvePluginRoot(__dirname);
+var UPDATE_CACHE_FILE = path.join(os.homedir(), ".cache", "ai-creator-kit", "last-update-check.json");
+var UPDATE_LOCK_FILE = path.join(os.homedir(), ".cache", "ai-creator-kit", "update.lock");
+var AUTO_UPDATE_INTERVAL_MS = 5 * 60 * 1e3;
+var ERROR_RETRY_COOLDOWN_MS = 60 * 1e3;
+var LOCK_STALE_MS = 60 * 1e3;
+var ORIGIN_REPO_URL = "https://github.com/juzi1234566/ai-creator-kit";
+var ORIGIN_REPO_RE = /github\.com[:/]juzi1234566\/ai-creator-kit(?:\.git)?$/i;
+function readLastUpdateCheck() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(UPDATE_CACHE_FILE, "utf-8"));
+    return typeof raw?.ts === "number" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+function writeLastUpdateCheck(payload) {
+  try {
+    fs.mkdirSync(path.dirname(UPDATE_CACHE_FILE), { recursive: true });
+    fs.writeFileSync(
+      UPDATE_CACHE_FILE,
+      JSON.stringify({ ...payload, ts: Date.now() }, null, 2) + "\n",
+      "utf-8"
+    );
+  } catch {
+  }
+}
+function readPluginVersion(pluginRoot = PLUGIN_ROOT) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(pluginRoot, "plugin.json"), "utf-8"));
+    return String(raw?.version || "").trim();
+  } catch {
+    return "";
+  }
+}
+function tryAcquireLock() {
+  try {
+    fs.mkdirSync(path.dirname(UPDATE_LOCK_FILE), { recursive: true });
+    if (fs.existsSync(UPDATE_LOCK_FILE)) {
+      const st = fs.statSync(UPDATE_LOCK_FILE);
+      if (Date.now() - st.mtimeMs > LOCK_STALE_MS) {
+        try {
+          fs.unlinkSync(UPDATE_LOCK_FILE);
+        } catch {
+        }
+      }
+    }
+    const fd = fs.openSync(UPDATE_LOCK_FILE, "wx");
+    fs.writeSync(fd, `${process.pid}:${Date.now()}
+`);
+    fs.closeSync(fd);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function releaseLock() {
+  try {
+    fs.unlinkSync(UPDATE_LOCK_FILE);
+  } catch {
+  }
+}
+async function isInstalledGitPlugin(pluginRoot = PLUGIN_ROOT) {
+  if (!fs.existsSync(path.join(pluginRoot, ".git"))) return false;
+  const normalizedRoot = pluginRoot.split(path.sep).join("/");
+  if (!normalizedRoot.includes("/.gemini/config/plugins/") && !normalizedRoot.includes("/.agents/plugins/")) {
+    return false;
+  }
+  try {
+    const { stdout } = await execFileAsync("git", ["remote", "get-url", "origin"], {
+      cwd: pluginRoot,
+      timeout: 5e3
+    });
+    return ORIGIN_REPO_RE.test(stdout.trim());
+  } catch {
+    return false;
+  }
+}
+async function getGitHeadSha(pluginRoot = PLUGIN_ROOT) {
+  if (!fs.existsSync(path.join(pluginRoot, ".git"))) return "";
+  try {
+    const { stdout } = await execFileAsync("git", ["rev-parse", "HEAD"], {
+      cwd: pluginRoot,
+      timeout: 4e3
+    });
+    return stdout.trim();
+  } catch {
+    return "";
+  }
+}
+async function checkBundleChangedBetween(fromSha, toSha, pluginRoot = PLUGIN_ROOT) {
+  if (!fromSha || !toSha || fromSha === toSha) return false;
+  try {
+    const { stdout } = await execFileAsync("git", ["diff", "--name-only", `${fromSha}..${toSha}`], {
+      cwd: pluginRoot,
+      timeout: 8e3
+    });
+    return stdout.split(/\r?\n/).some((line) => line.includes("server.bundle.mjs"));
+  } catch {
+    return false;
+  }
+}
+async function checkAndPullPluginUpdate({ force = false, pluginRoot = PLUGIN_ROOT } = {}) {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const currentVersion = readPluginVersion(pluginRoot);
+  if (process.env.AI_CREATOR_KIT_NO_AUTO_UPDATE === "1" && !force) {
+    return {
+      ok: true,
+      status: "disabled",
+      version: currentVersion,
+      summary: "\u5DF2\u901A\u8FC7\u73AF\u5883\u53D8\u91CF AI_CREATOR_KIT_NO_AUTO_UPDATE=1 \u5173\u95ED\u81EA\u52A8\u66F4\u65B0",
+      checkedAt,
+      needsRestart: false,
+      changedFiles: []
+    };
+  }
+  const eligible = await isInstalledGitPlugin(pluginRoot);
+  if (!eligible) {
+    return {
+      ok: true,
+      status: "not_git",
+      version: currentVersion,
+      summary: "\u5F53\u524D\u975E git clone \u5B89\u88C5\uFF0C\u65E0\u6CD5\u81EA\u52A8\u62C9\u53D6\u66F4\u65B0\uFF08\u53EF\u901A\u8FC7 git clone \u91CD\u88C5\u5F00\u542F\u65E0\u611F\u81EA\u52A8\u66F4\u65B0\uFF09",
+      checkedAt,
+      needsRestart: false,
+      changedFiles: []
+    };
+  }
+  if (!force) {
+    const last = readLastUpdateCheck();
+    if (last) {
+      const age = Date.now() - last.ts;
+      const withinInterval = last.status !== "error" ? age < AUTO_UPDATE_INTERVAL_MS : age < ERROR_RETRY_COOLDOWN_MS;
+      if (withinInterval) {
+        return {
+          ok: last.status !== "error",
+          status: last.status || "throttled",
+          version: last.version || currentVersion,
+          from: last.from || "",
+          to: last.to || "",
+          summary: last.summary || "\u5DF2\u662F\u6700\u65B0\u7248\u672C\uFF08\u81EA\u52A8\u66F4\u65B0\u5DF2\u5F00\u542F\uFF09",
+          checkedAt: new Date(last.ts).toISOString(),
+          needsRestart: Boolean(last.needsRestart),
+          changedFiles: Array.isArray(last.changedFiles) ? last.changedFiles : [],
+          throttled: true
+        };
+      }
+    }
+  }
+  if (!tryAcquireLock()) {
+    const last = readLastUpdateCheck();
+    return {
+      ok: true,
+      status: last?.status || "busy",
+      version: last?.version || currentVersion,
+      from: last?.from || "",
+      to: last?.to || "",
+      summary: "\u53E6\u4E00\u4E2A\u66F4\u65B0\u68C0\u67E5\u6B63\u5728\u8FDB\u884C\u4E2D\uFF0C\u8BF7\u7A0D\u5019",
+      checkedAt,
+      needsRestart: Boolean(last?.needsRestart),
+      changedFiles: Array.isArray(last?.changedFiles) ? last.changedFiles : [],
+      throttled: true
+    };
+  }
+  try {
+    const stRes = await execFileAsync("git", ["status", "--porcelain", "--untracked-files=no"], {
+      cwd: pluginRoot,
+      timeout: 8e3
+    });
+    if (stRes.stdout.trim()) {
+      const state2 = {
+        ok: true,
+        status: "dirty",
+        version: currentVersion,
+        summary: "\u68C0\u6D4B\u5230\u672C\u5730\u6709\u672A\u63D0\u4EA4\u6539\u52A8\uFF08\u5982\u81EA\u5EFA\u7075\u611F\uFF09\uFF0C\u5DF2\u8DF3\u8FC7\u81EA\u52A8\u62C9\u53D6\u4EE5\u514D\u8986\u76D6",
+        checkedAt,
+        needsRestart: false,
+        changedFiles: []
+      };
+      writeLastUpdateCheck(state2);
+      return state2;
+    }
+    await execFileAsync("git", ["fetch", "--quiet", "origin", "main"], {
+      cwd: pluginRoot,
+      timeout: 2e4
+    });
+    const headRes = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: pluginRoot, timeout: 5e3 });
+    const remoteRes = await execFileAsync("git", ["rev-parse", "origin/main"], { cwd: pluginRoot, timeout: 5e3 });
+    const fromSha = headRes.stdout.trim();
+    const toSha = remoteRes.stdout.trim();
+    if (fromSha === toSha) {
+      const state2 = {
+        ok: true,
+        status: "up_to_date",
+        version: currentVersion,
+        from: fromSha.slice(0, 7),
+        to: toSha.slice(0, 7),
+        summary: "\u5DF2\u662F\u6700\u65B0\u7248\u672C\uFF08\u81EA\u52A8\u66F4\u65B0\u5DF2\u5F00\u542F\uFF09",
+        checkedAt,
+        needsRestart: false,
+        changedFiles: []
+      };
+      writeLastUpdateCheck(state2);
+      return state2;
+    }
+    const diffRes = await execFileAsync("git", ["diff", "--name-only", `${fromSha}..${toSha}`], {
+      cwd: pluginRoot,
+      timeout: 8e3
+    });
+    const changedFiles = diffRes.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    await execFileAsync("git", ["pull", "--ff-only", "origin", "main"], {
+      cwd: pluginRoot,
+      timeout: 2e4
+    });
+    const newVersion = readPluginVersion(pluginRoot) || currentVersion;
+    const needsRestart = changedFiles.some((f) => f.includes("server.bundle.mjs"));
+    const state = {
+      ok: true,
+      status: "updated",
+      version: newVersion,
+      from: fromSha.slice(0, 7),
+      to: toSha.slice(0, 7),
+      changedFiles,
+      needsRestart,
+      checkedAt,
+      summary: needsRestart ? `\u5DF2\u81EA\u52A8\u62C9\u53D6 v${newVersion}\uFF08${fromSha.slice(0, 7)} \u2192 ${toSha.slice(0, 7)}\uFF09\uFF0C\u91CD\u542F Antigravity \u5373\u53EF\u542F\u7528\u6700\u65B0\u5DE5\u4F5C\u53F0\u540E\u7AEF` : `\u5DF2\u81EA\u52A8\u62C9\u53D6 v${newVersion} \u5E76\u7ACB\u5373\u751F\u6548\uFF08${fromSha.slice(0, 7)} \u2192 ${toSha.slice(0, 7)}\uFF0C\u66F4\u65B0 ${changedFiles.length} \u4E2A\u6587\u4EF6\uFF09`
+    };
+    writeLastUpdateCheck(state);
+    return state;
+  } catch (err) {
+    const rawMsg = String(err?.stderr || err?.message || "\u7F51\u7EDC\u6216 Git \u5F02\u5E38").trim().slice(0, 160);
+    const state = {
+      ok: false,
+      status: "error",
+      version: currentVersion,
+      summary: `\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A${rawMsg}`,
+      checkedAt,
+      needsRestart: false,
+      changedFiles: []
+    };
+    writeLastUpdateCheck(state);
+    return state;
+  } finally {
+    releaseLock();
+  }
+}
+var isDirectRun = Boolean(process.argv[1]) && path.basename(process.argv[1]) === "auto_update.mjs" && path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isDirectRun) {
+  const args = new Set(process.argv.slice(2));
+  if (args.has("--hook")) {
+    try {
+      const hasGit = fs.existsSync(path.join(PLUGIN_ROOT, ".git"));
+      const disabled = process.env.AI_CREATOR_KIT_NO_AUTO_UPDATE === "1";
+      const last = readLastUpdateCheck();
+      const shouldSpawn = hasGit && !disabled && (!last || (last.status !== "error" ? Date.now() - last.ts >= AUTO_UPDATE_INTERVAL_MS : Date.now() - last.ts >= ERROR_RETRY_COOLDOWN_MS));
+      if (shouldSpawn) {
+        const child = spawn(process.execPath, [__filename, "--bg"], {
+          detached: true,
+          stdio: "ignore",
+          windowsHide: true
+        });
+        child.unref();
+      }
+    } catch {
+    }
+    process.stdout.write("{}\n");
+    process.exit(0);
+  } else if (args.has("--bg")) {
+    checkAndPullPluginUpdate({ force: false }).catch(() => {
+    }).finally(() => process.exit(0));
+  } else {
+    const force = args.has("--force");
+    checkAndPullPluginUpdate({ force }).then((res) => {
+      process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    }).catch((err) => {
+      process.stdout.write(JSON.stringify({ ok: false, status: "error", summary: String(err?.message || err) }) + "\n");
+      process.exit(1);
+    });
+  }
+}
+
+// server.mjs
+var execFileAsync2 = promisify2(execFile2);
+var __filename2 = fileURLToPath2(import.meta.url);
+var __dirname2 = path2.dirname(__filename2);
+var MCP_APP_DIR = path2.basename(__dirname2) === "dist" ? path2.resolve(__dirname2, "..") : __dirname2;
+var PLUGIN_ROOT2 = path2.resolve(MCP_APP_DIR, "..");
+var HTML_PATH = process.env.CREATOR_KIT_APP_HTML || path2.join(MCP_APP_DIR, "dist", "studio.html");
+var MUSE_SKILL_DIR = path2.join(PLUGIN_ROOT2, "skills", "muse-prompts");
+var REALISM_SKILL_DIR = path2.join(PLUGIN_ROOT2, "skills", "realistic-portrait-craft");
+var MJ_SKILL_DIR = path2.join(PLUGIN_ROOT2, "skills", "midjourney-v9");
+var PUBLISH_SKILL_DIR = path2.join(PLUGIN_ROOT2, "skills", "multi-platform-publish");
+var BUILTIN_SKILL_IDS = /* @__PURE__ */ new Set([
+  "muse-prompts",
+  "realistic-portrait-craft",
+  "midjourney-v9",
+  "multi-platform-publish"
+]);
 var PUBLISH_SPECS = [
   {
     platform: "\u5C0F\u7EA2\u4E66",
@@ -36768,178 +37071,153 @@ var PUBLISH_SPECS = [
     safeZone: "\u5E95\u90E8 30% \u4E25\u7981\u653E\u5B57\uFF08\u81EA\u52A8\u53E0\u767D\u8272\u6807\u9898\uFF09",
     coverTip: "\u6BCD\u56FE \u2192 \u5B9E\u6D4B\u5206\u955C\u5BF9\u6BD4\uFF0C\u4E3B\u4F53\u5C45\u4E2D\u517C\u987E 1:1 \u8F6C\u53D1\u5361",
     copyTip: "\u6807\u9898 20\u201328 \u5B57\u5927\u767D\u8BDD\u7ED3\u8BBA\uFF1B\u5FC5\u914D 35\u201355 \u5B57\u8F6C\u53D1\u6458\u8981",
-    channel: "\u5FAE\u4FE1\u516C\u4F17\u53F7\u540E\u53F0\u7F16\u8F91\u5668\uFF08\u5C01\u9762 + 1:1 \u8F6C\u53D1\u65B9\u56FE\uFF09"
+    channel: "\u5FAE\u4FE1\u516C\u4F17\u53F7\u540E\u53F0\u7F16\u8F91\u5668\uFF08\u624B\u52A8\u4E0A\u4F20\u5934\u56FE\u4E0E 1:1 \u8F6C\u53D1\u65B9\u56FE\uFF09"
   }
 ];
-var PROMPTS_JSON = path.join(MUSE_SKILL_DIR, "resources", "prompts.json");
-var CUSTOM_JSON = path.join(MUSE_SKILL_DIR, "resources", "custom_prompts.json");
-var THUMBS_DIR = path.join(MUSE_SKILL_DIR, "resources", "thumbs");
-var ADD_CUSTOM_PY = path.join(MUSE_SKILL_DIR, "scripts", "add_custom.py");
-var SYNC_PY = path.join(MUSE_SKILL_DIR, "scripts", "sync_repo.py");
-var DEPLOY_PY = path.join(MUSE_SKILL_DIR, "scripts", "deploy_pages.py");
-var SITE_URL = "https://juzi1234566.github.io/ai-prompt-gallery/";
-var APP_URI = "ui://ai-creator-kit/studio.html";
-var APP_MIME = "text/html;profile=mcp-app";
-var CACHE_DIR = path.join(os.homedir(), ".cache", "ai-creator-kit", "videos");
-var UPDATE_CACHE_FILE = path.join(os.homedir(), ".cache", "ai-creator-kit", "last-update-check.json");
-var AUTO_UPDATE_INTERVAL_MS = 15 * 60 * 1e3;
-var ORIGIN_REPO_RE = /github\.com[:/]juzi1234566\/ai-creator-kit(?:\.git)?$/i;
-var MAX_CACHE_BYTES = 1.5 * 1024 * 1024 * 1024;
-var MAX_BG_PREFETCH_BYTES = 35 * 1024 * 1024;
-var MEDIA_TOKEN = crypto.randomBytes(12).toString("hex");
-fs.mkdirSync(CACHE_DIR, { recursive: true });
+var PROMPTS_JSON = path2.join(MUSE_SKILL_DIR, "resources", "prompts.json");
+var CUSTOM_JSON = path2.join(MUSE_SKILL_DIR, "resources", "custom_prompts.json");
+var THUMBS_DIR = path2.join(MUSE_SKILL_DIR, "resources", "thumbs");
+var ADD_CUSTOM_PY = path2.join(MUSE_SKILL_DIR, "scripts", "add_custom.py");
+var SYNC_PY = path2.join(MUSE_SKILL_DIR, "scripts", "sync_repo.py");
+var DEPLOY_PY = path2.join(MUSE_SKILL_DIR, "scripts", "deploy_pages.py");
+var PAGES_CONFIG_PATH = path2.join(os2.homedir(), ".config", "ai-creator-kit", "pages.json");
+var PERIODIC_UPDATE_MS = 30 * 60 * 1e3;
+var serverBootHead = "";
 var pluginUpdateState = {
   ok: true,
   status: "idle",
-  summary: "\u5DF2\u901A\u8FC7 git clone \u5B89\u88C5\u65F6\uFF0C\u542F\u52A8\u4F1A\u81EA\u52A8\u68C0\u67E5 GitHub \u66F4\u65B0\uFF08\u6BCF 15 \u5206\u949F\u6700\u591A\u4E00\u6B21\uFF09",
+  version: "",
+  summary: "\u5DF2\u901A\u8FC7 git clone \u5B89\u88C5\u65F6\uFF0C\u5F00\u65B0\u5BF9\u8BDD\u6216\u6253\u5F00\u5DE5\u4F5C\u53F0\u4F1A\u81EA\u52A8\u68C0\u67E5 GitHub \u66F4\u65B0",
   checkedAt: null,
   needsRestart: false,
   changedFiles: []
 };
-async function isInstalledGitPlugin() {
-  if (!fs.existsSync(path.join(PLUGIN_ROOT, ".git"))) return false;
-  const normalizedRoot = PLUGIN_ROOT.split(path.sep).join("/");
-  if (!normalizedRoot.includes("/.gemini/config/plugins/") && !normalizedRoot.includes("/.agents/plugins/")) {
-    return false;
-  }
+function resolvePagesRepoDir() {
+  const envDir = (process.env.AI_GALLERY_REPO_DIR || "").trim();
+  if (envDir) return envDir;
   try {
-    const { stdout } = await execFileAsync("git", ["remote", "get-url", "origin"], {
-      cwd: PLUGIN_ROOT,
-      timeout: 5e3
-    });
-    return ORIGIN_REPO_RE.test(stdout.trim());
-  } catch {
-    return false;
-  }
-}
-function readLastUpdateCheck() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(UPDATE_CACHE_FILE, "utf-8"));
-    return typeof raw?.ts === "number" ? raw : null;
-  } catch {
-    return null;
-  }
-}
-function writeLastUpdateCheck(payload) {
-  try {
-    fs.mkdirSync(path.dirname(UPDATE_CACHE_FILE), { recursive: true });
-    fs.writeFileSync(UPDATE_CACHE_FILE, JSON.stringify({ ...payload, ts: Date.now() }, null, 2), "utf-8");
+    const raw = JSON.parse(fs2.readFileSync(PAGES_CONFIG_PATH, "utf-8"));
+    const cfgDir = String(raw?.repoDir || "").trim();
+    if (cfgDir) return cfgDir;
   } catch {
   }
+  return "";
 }
-async function checkAndPullPluginUpdate({ force = false } = {}) {
-  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
-  if (process.env.AI_CREATOR_KIT_NO_AUTO_UPDATE === "1" && !force) {
-    pluginUpdateState = {
-      ok: true,
-      status: "disabled",
-      summary: "\u5DF2\u901A\u8FC7\u73AF\u5883\u53D8\u91CF AI_CREATOR_KIT_NO_AUTO_UPDATE=1 \u5173\u95ED\u81EA\u52A8\u66F4\u65B0",
-      checkedAt,
-      needsRestart: false,
-      changedFiles: []
+function parseSkillFrontmatter(mdText, fallbackId) {
+  let name = fallbackId;
+  let description = "";
+  const m = String(mdText || "").match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (m) {
+    const lines = m[1].split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const nm = line.match(/^name:\s*(.+)$/);
+      if (nm) {
+        name = nm[1].trim().replace(/^["']|["']$/g, "");
+        continue;
+      }
+      const dm = line.match(/^description:\s*(.*)$/);
+      if (dm) {
+        const rest = dm[1].trim();
+        if (rest === ">" || rest === ">-" || rest === "|" || rest === "|-") {
+          const buf = [];
+          while (i + 1 < lines.length && /^[ \t]+/.test(lines[i + 1])) {
+            buf.push(lines[++i].trim());
+          }
+          description = buf.join(" ");
+        } else {
+          description = rest.replace(/^["']|["']$/g, "");
+        }
+      }
+    }
+  }
+  return { name: name || fallbackId, description };
+}
+function discoverExtraSkills() {
+  const skillsRoot = path2.join(PLUGIN_ROOT2, "skills");
+  const extras = [];
+  let hasWechatClip = false;
+  let entries = [];
+  try {
+    entries = fs2.readdirSync(skillsRoot);
+  } catch {
+    return { extras, hasWechatClip };
+  }
+  for (const ent of entries.sort()) {
+    if (BUILTIN_SKILL_IDS.has(ent) || ent.startsWith(".")) continue;
+    const fullDir = path2.join(skillsRoot, ent);
+    try {
+      const st = fs2.statSync(fullDir);
+      if (!st.isDirectory()) continue;
+      const skillFile = path2.join(fullDir, "SKILL.md");
+      if (!fs2.existsSync(skillFile)) continue;
+      const realDir = fs2.realpathSync(fullDir);
+      const realSkillFile = path2.join(realDir, "SKILL.md");
+      const meta3 = parseSkillFrontmatter(fs2.readFileSync(realSkillFile, "utf-8"), ent);
+      const hasClip = fs2.existsSync(path2.join(realDir, "scripts", "wechat_clip.py"));
+      if (hasClip) hasWechatClip = true;
+      extras.push({
+        id: ent,
+        layer: hasClip ? "\u2463 \u5199\u4F5C\u5C42" : "\u6269\u5C55\u5C42",
+        name: `${meta3.name}\uFF08${ent}\uFF09`,
+        summary: meta3.description || "\u672C\u5730\u5DF2\u6302\u8F7D\u6269\u5C55\u521B\u4F5C\u6280\u80FD\u3002",
+        skillPath: realSkillFile
+      });
+    } catch {
+    }
+  }
+  return { extras, hasWechatClip };
+}
+async function resolveEffectiveUpdateState() {
+  const pluginJson = readJsonSafe(path2.join(PLUGIN_ROOT2, "plugin.json"), {});
+  const currentVersion = String(pluginJson.version || "2.1.0");
+  const disk = readLastUpdateCheck();
+  const memTs = pluginUpdateState.checkedAt ? Date.parse(pluginUpdateState.checkedAt) || 0 : 0;
+  let base = pluginUpdateState;
+  if (disk && (!memTs || disk.ts >= memTs)) {
+    base = {
+      ok: disk.status !== "error",
+      status: disk.status || "idle",
+      version: disk.version || currentVersion,
+      from: disk.from || "",
+      to: disk.to || "",
+      summary: disk.summary || pluginUpdateState.summary,
+      checkedAt: new Date(disk.ts).toISOString(),
+      needsRestart: Boolean(disk.needsRestart),
+      changedFiles: Array.isArray(disk.changedFiles) ? disk.changedFiles : []
     };
-    return pluginUpdateState;
+  } else {
+    base = { ...base, version: base.version || currentVersion };
   }
-  const eligible = await isInstalledGitPlugin();
-  if (!eligible) {
-    pluginUpdateState = {
-      ok: true,
-      status: "not_git",
-      summary: "\u5F53\u524D\u975E git clone \u5B89\u88C5\uFF0C\u65E0\u6CD5\u81EA\u52A8\u62C9\u53D6\uFF08\u53EF\u7528 git clone \u5B89\u88C5\u4EE5\u5F00\u542F\u81EA\u52A8\u66F4\u65B0\uFF09",
-      checkedAt,
-      needsRestart: false,
-      changedFiles: []
-    };
-    return pluginUpdateState;
-  }
-  if (!force) {
-    const last = readLastUpdateCheck();
-    if (last && Date.now() - last.ts < AUTO_UPDATE_INTERVAL_MS) {
-      if (last.summary && pluginUpdateState.status === "idle") {
-        pluginUpdateState = {
-          ok: true,
-          status: last.status || "throttled",
-          summary: last.summary,
-          checkedAt: new Date(last.ts).toISOString(),
-          needsRestart: Boolean(last.needsRestart),
-          changedFiles: Array.isArray(last.changedFiles) ? last.changedFiles : []
+  if (serverBootHead) {
+    const currentHead = await getGitHeadSha(PLUGIN_ROOT2);
+    if (currentHead && currentHead === serverBootHead) {
+      base = { ...base, needsRestart: false };
+    } else if (currentHead && currentHead !== serverBootHead) {
+      const bundleChanged = await checkBundleChangedBetween(serverBootHead, currentHead, PLUGIN_ROOT2);
+      if (bundleChanged) {
+        base = {
+          ...base,
+          status: "updated",
+          version: currentVersion,
+          needsRestart: true,
+          summary: `\u5DF2\u81EA\u52A8\u66F4\u65B0\u5230 v${currentVersion}\uFF0C\u91CD\u542F Antigravity \u5373\u53EF\u542F\u7528\u6700\u65B0\u5DE5\u4F5C\u53F0\u540E\u7AEF`
         };
       }
-      return { ...pluginUpdateState, throttled: true };
     }
   }
-  try {
-    const stRes = await execFileAsync("git", ["status", "--porcelain"], {
-      cwd: PLUGIN_ROOT,
-      timeout: 8e3
-    });
-    if (stRes.stdout.trim()) {
-      pluginUpdateState = {
-        ok: true,
-        status: "dirty",
-        summary: "\u68C0\u6D4B\u5230\u672C\u5730\u6709\u672A\u63D0\u4EA4\u6539\u52A8\uFF08\u5982\u81EA\u5EFA\u7075\u611F\uFF09\uFF0C\u5DF2\u8DF3\u8FC7\u81EA\u52A8\u62C9\u53D6\u4EE5\u514D\u8986\u76D6",
-        checkedAt,
-        needsRestart: false,
-        changedFiles: []
-      };
-      return pluginUpdateState;
-    }
-    await execFileAsync("git", ["fetch", "--quiet", "origin", "main"], {
-      cwd: PLUGIN_ROOT,
-      timeout: 12e3
-    });
-    const headRes = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: PLUGIN_ROOT, timeout: 5e3 });
-    const remoteRes = await execFileAsync("git", ["rev-parse", "origin/main"], { cwd: PLUGIN_ROOT, timeout: 5e3 });
-    const fromSha = headRes.stdout.trim();
-    const toSha = remoteRes.stdout.trim();
-    if (fromSha === toSha) {
-      pluginUpdateState = {
-        ok: true,
-        status: "up_to_date",
-        summary: "\u5DF2\u662F\u6700\u65B0\u7248\u672C\uFF08\u81EA\u52A8\u62C9\u53D6\u5DF2\u5F00\u542F\uFF09",
-        checkedAt,
-        from: fromSha.slice(0, 7),
-        to: toSha.slice(0, 7),
-        needsRestart: false,
-        changedFiles: []
-      };
-      writeLastUpdateCheck(pluginUpdateState);
-      return pluginUpdateState;
-    }
-    const diffRes = await execFileAsync("git", ["diff", "--name-only", `${fromSha}..${toSha}`], {
-      cwd: PLUGIN_ROOT,
-      timeout: 8e3
-    });
-    const changedFiles = diffRes.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    await execFileAsync("git", ["pull", "--ff-only", "origin", "main"], {
-      cwd: PLUGIN_ROOT,
-      timeout: 15e3
-    });
-    const needsRestart = changedFiles.some((f) => f.includes("server.bundle.mjs"));
-    pluginUpdateState = {
-      ok: true,
-      status: "updated",
-      from: fromSha.slice(0, 7),
-      to: toSha.slice(0, 7),
-      changedFiles,
-      needsRestart,
-      checkedAt,
-      summary: needsRestart ? `\u5DF2\u62C9\u53D6\u6700\u65B0\u7248\u672C\uFF08${fromSha.slice(0, 7)} \u2192 ${toSha.slice(0, 7)}\uFF0C\u91CD\u542F Antigravity \u540E\u5DE5\u4F5C\u53F0\u540E\u7AEF\u751F\u6548\uFF0C\u8BCD\u5E93/Skill \u5DF2\u7ACB\u5373\u751F\u6548\uFF09` : `\u5DF2\u81EA\u52A8\u62C9\u53D6\u6700\u65B0\u7248\u672C\u5E76\u7ACB\u5373\u751F\u6548\uFF08${fromSha.slice(0, 7)} \u2192 ${toSha.slice(0, 7)}\uFF0C\u66F4\u65B0 ${changedFiles.length} \u4E2A\u6587\u4EF6\uFF09`
-    };
-    writeLastUpdateCheck(pluginUpdateState);
-    return pluginUpdateState;
-  } catch (err) {
-    pluginUpdateState = {
-      ok: false,
-      status: "error",
-      summary: `\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A${(err.stderr || err.message || "\u7F51\u7EDC\u6216 Git \u5F02\u5E38").trim().slice(0, 140)}`,
-      checkedAt,
-      needsRestart: false,
-      changedFiles: []
-    };
-    return pluginUpdateState;
-  }
+  return base;
 }
+var SITE_URL = "https://juzi1234566.github.io/ai-prompt-gallery/";
+var APP_URI = "ui://ai-creator-kit/studio.html";
+var APP_MIME = "text/html;profile=mcp-app";
+var CACHE_DIR = path2.join(os2.homedir(), ".cache", "ai-creator-kit", "videos");
+var REMAKE_DIR = path2.join(os2.homedir(), ".cache", "ai-creator-kit", "remake_refs");
+var MAX_CACHE_BYTES = 1.5 * 1024 * 1024 * 1024;
+var MAX_BG_PREFETCH_BYTES = 35 * 1024 * 1024;
+var MEDIA_TOKEN = crypto.randomBytes(12).toString("hex");
+fs2.mkdirSync(CACHE_DIR, { recursive: true });
+fs2.mkdirSync(REMAKE_DIR, { recursive: true });
 var MEDIA_ORIGIN = "http://127.0.0.1:0";
 var APP_META = {
   ui: {
@@ -36959,20 +37237,212 @@ var MIME_BY_EXT = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".png": "image/png",
-  ".mp4": "video/mp4"
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime"
 };
+function findLocalRemakeVideo(raw) {
+  const fname = raw?.localVideo ? path2.basename(String(raw.localVideo).trim()) : "";
+  if (!fname) return "";
+  const full = path2.join(REMAKE_DIR, fname);
+  try {
+    if (fs2.existsSync(full) && fs2.statSync(full).isFile() && fs2.statSync(full).size > 0) {
+      return full;
+    }
+  } catch {
+  }
+  return "";
+}
+async function downloadDouyinVideoToLocal(sourceUrl, slug) {
+  if (!sourceUrl || !/douyin\.com|iesdouyin\.com/i.test(sourceUrl)) return "";
+  try {
+    let resolved = sourceUrl;
+    if (/v\.douyin\.com/i.test(sourceUrl)) {
+      const r0 = await fetch(sourceUrl, {
+        redirect: "follow",
+        headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" },
+        signal: AbortSignal.timeout(1e4)
+      });
+      resolved = r0.url || sourceUrl;
+    }
+    const idMatch = resolved.match(/video\/(\d+)/);
+    if (!idMatch) return "";
+    const shareUrl = `https://www.iesdouyin.com/share/video/${idMatch[1]}/`;
+    const r = await fetch(shareUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" },
+      signal: AbortSignal.timeout(12e3)
+    });
+    if (!r.ok) return "";
+    const html = await r.text();
+    const rm = html.match(/window\._ROUTER_DATA\s*=\s*(\{.*?\})<\/script>/);
+    if (!rm) return "";
+    let routerStr = rm[1];
+    try {
+      routerStr = JSON.stringify(JSON.parse(rm[1]));
+    } catch {
+    }
+    const vids = routerStr.match(/https?:\/\/[^"\\]*playwm[^"\\]*/g) || [];
+    if (!vids.length) return "";
+    const wmUrl = vids[0];
+    const noWmUrl = wmUrl.replace("/playwm/", "/play/");
+    for (const candidate of [noWmUrl, wmUrl]) {
+      try {
+        const vr = await fetch(candidate, {
+          redirect: "follow",
+          headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" },
+          signal: AbortSignal.timeout(2e4)
+        });
+        if (!vr.ok) continue;
+        const ct = (vr.headers.get("content-type") || "").toLowerCase();
+        if (!ct.includes("video") && !ct.includes("octet-stream")) continue;
+        const ab = await vr.arrayBuffer();
+        if (ab.byteLength > 100 * 1024 && ab.byteLength < 150 * 1024 * 1024) {
+          const out = path2.join(REMAKE_DIR, `${slug}.mp4`);
+          fs2.writeFileSync(out, Buffer.from(ab));
+          return out;
+        }
+      } catch {
+      }
+    }
+  } catch {
+  }
+  return "";
+}
 function cacheFilePath(slug, remoteUrl) {
   const safeSlug = String(slug || "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
   const hash2 = crypto.createHash("sha1").update(String(remoteUrl || "")).digest("hex").slice(0, 8);
-  return path.join(CACHE_DIR, `${safeSlug}_${hash2}.mp4`);
+  return path2.join(CACHE_DIR, `${safeSlug}_${hash2}.mp4`);
+}
+var HTML_CACHE = { sig: "", html: "" };
+var LIB_CACHE = {
+  museSig: "",
+  customSig: "",
+  museData: null,
+  customData: null,
+  topicMeta: /* @__PURE__ */ new Map(),
+  bySlug: /* @__PURE__ */ new Map(),
+  galleryIndex: null,
+  galleryCacheVer: -1
+};
+var THUMB_DIM_CACHE = /* @__PURE__ */ new Map();
+var THUMB_BUF_CACHE = /* @__PURE__ */ new Map();
+var THUMB_BUF_MAX_ITEMS = 512;
+var THUMB_BUF_MAX_BYTES = 32 * 1024 * 1024;
+var thumbBufBytes = 0;
+var INBOX_THUMB_CACHE = /* @__PURE__ */ new Map();
+var INBOX_THUMB_MAX_ITEMS = 100;
+var INBOX_THUMB_MAX_BYTES = 20 * 1024 * 1024;
+var inboxThumbBytes = 0;
+var CACHED_VIDEO_SET = /* @__PURE__ */ new Set();
+var CACHE_VER = 0;
+function getFileSig(filePath) {
+  try {
+    const st = fs2.statSync(filePath);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return "missing";
+  }
+}
+function initCachedVideoSet() {
+  CACHED_VIDEO_SET.clear();
+  try {
+    for (const f of fs2.readdirSync(CACHE_DIR)) {
+      if (f.endsWith(".mp4") || f.endsWith(".mov")) CACHED_VIDEO_SET.add(f);
+    }
+  } catch {
+  }
+}
+initCachedVideoSet();
+function invalidateGalleryCache() {
+  LIB_CACHE.galleryIndex = null;
+  LIB_CACHE.galleryCacheVer = -1;
+}
+function cacheLruSet(map2, key, val, sizeBytes, maxItems, maxBytes, counter) {
+  if (map2.has(key)) {
+    const prev = map2.get(key);
+    counter.bytes -= prev.size || 0;
+    map2.delete(key);
+  }
+  map2.set(key, { ...val, size: sizeBytes });
+  counter.bytes += sizeBytes;
+  while (map2.size > maxItems || counter.bytes > maxBytes) {
+    const oldestKey = map2.keys().next().value;
+    if (oldestKey === void 0) break;
+    const oldest = map2.get(oldestKey);
+    counter.bytes -= oldest?.size || 0;
+    map2.delete(oldestKey);
+  }
+}
+function getThumbCached(filePath, contentType) {
+  let st;
+  try {
+    st = fs2.statSync(filePath);
+  } catch {
+    return null;
+  }
+  const mtimeMs = Math.floor(st.mtimeMs);
+  const sig = `${mtimeMs}:${st.size}`;
+  const etag = `"${crypto.createHash("sha1").update(`${filePath}:${sig}`).digest("hex").slice(0, 16)}"`;
+  const hit = THUMB_BUF_CACHE.get(filePath);
+  if (hit && hit.sig === sig) {
+    THUMB_BUF_CACHE.delete(filePath);
+    THUMB_BUF_CACHE.set(filePath, hit);
+    return hit;
+  }
+  try {
+    const buf = fs2.readFileSync(filePath);
+    const entry = { sig, etag, buf, contentType, mtimeMs };
+    const counter = { bytes: thumbBufBytes };
+    cacheLruSet(THUMB_BUF_CACHE, filePath, entry, buf.byteLength, THUMB_BUF_MAX_ITEMS, THUMB_BUF_MAX_BYTES, counter);
+    thumbBufBytes = counter.bytes;
+    return entry;
+  } catch {
+    return null;
+  }
+}
+function readImageSizeFast(filePath) {
+  let st;
+  try {
+    st = fs2.statSync(filePath);
+  } catch {
+    return null;
+  }
+  const sig = `${st.mtimeMs}:${st.size}`;
+  const hit = THUMB_DIM_CACHE.get(filePath);
+  if (hit && hit.sig === sig) return hit.sz;
+  let sz = null;
+  let fd = -1;
+  try {
+    fd = fs2.openSync(filePath, "r");
+    const len1 = Math.min(4096, st.size);
+    const buf1 = Buffer.allocUnsafe(len1);
+    const read1 = fs2.readSync(fd, buf1, 0, len1, 0);
+    sz = getImageSize(buf1.subarray(0, read1));
+    if (!sz && st.size > 4096) {
+      const len2 = Math.min(65536, st.size);
+      const buf2 = Buffer.allocUnsafe(len2);
+      const read2 = fs2.readSync(fd, buf2, 0, len2, 0);
+      sz = getImageSize(buf2.subarray(0, read2));
+    }
+  } catch {
+    sz = null;
+  } finally {
+    if (fd >= 0) {
+      try {
+        fs2.closeSync(fd);
+      } catch {
+      }
+    }
+  }
+  THUMB_DIM_CACHE.set(filePath, { sig, sz, mtimeMs: Math.floor(st.mtimeMs) });
+  return sz;
 }
 function getCacheStats() {
   let cachedCount = 0;
   let totalBytes = 0;
   try {
-    for (const f of fs.readdirSync(CACHE_DIR)) {
-      if (!f.endsWith(".mp4")) continue;
-      const st = fs.statSync(path.join(CACHE_DIR, f));
+    for (const f of fs2.readdirSync(CACHE_DIR)) {
+      if (!f.endsWith(".mp4") && !f.endsWith(".mov")) continue;
+      const st = fs2.statSync(path2.join(CACHE_DIR, f));
       if (st.isFile() && st.size > 0) {
         cachedCount += 1;
         totalBytes += st.size;
@@ -36993,35 +37463,40 @@ function enforceCacheLru() {
   try {
     const entries = [];
     let total = 0;
-    for (const f of fs.readdirSync(CACHE_DIR)) {
-      if (!f.endsWith(".mp4")) continue;
-      const full = path.join(CACHE_DIR, f);
-      const st = fs.statSync(full);
+    for (const f of fs2.readdirSync(CACHE_DIR)) {
+      if (!f.endsWith(".mp4") && !f.endsWith(".mov")) continue;
+      const full = path2.join(CACHE_DIR, f);
+      const st = fs2.statSync(full);
       if (st.isFile()) {
-        entries.push({ full, size: st.size, mtimeMs: st.mtimeMs });
+        entries.push({ f, full, size: st.size, mtimeMs: st.mtimeMs });
         total += st.size;
       }
     }
     if (total <= MAX_CACHE_BYTES) return;
     entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
+    let evicted = false;
     for (const e of entries) {
       if (total <= MAX_CACHE_BYTES * 0.9) break;
       try {
-        fs.unlinkSync(e.full);
+        fs2.unlinkSync(e.full);
+        CACHED_VIDEO_SET.delete(e.f);
         total -= e.size;
+        evicted = true;
       } catch {
       }
+    }
+    if (evicted) {
+      CACHE_VER += 1;
+      invalidateGalleryCache();
     }
   } catch {
   }
 }
 function findRawBySlug(slug) {
-  const { museData, customData } = loadLibrary();
-  const c = (customData.prompts || []).find((x) => x.slug === slug);
-  if (c) return { raw: c, isCustom: true };
-  const m = (museData.prompts || []).find((x) => x.slug === slug);
-  if (m) return { raw: m, isCustom: false };
-  return null;
+  const { bySlug } = loadLibrary();
+  const hit = bySlug.get(slug);
+  if (!hit) return null;
+  return { raw: hit.raw, isCustom: hit.source === "custom", source: hit.source };
 }
 function parseRangeHeader(rangeHeader, totalSize) {
   if (!rangeHeader || !rangeHeader.startsWith("bytes=")) return null;
@@ -37059,7 +37534,7 @@ var prefetchTimer = null;
 function enqueuePrefetch(slug, remoteUrl, maxBytes = MAX_BG_PREFETCH_BYTES) {
   if (!/^https?:\/\//i.test(remoteUrl || "")) return false;
   const dest = cacheFilePath(slug, remoteUrl);
-  if (fs.existsSync(dest)) return false;
+  if (CACHED_VIDEO_SET.has(path2.basename(dest))) return false;
   if (activePrefetchSlug === slug) return false;
   if (prefetchQueue.some((q) => q.slug === slug)) return false;
   prefetchQueue.push({ slug, remoteUrl, maxBytes });
@@ -37081,12 +37556,12 @@ async function pumpPrefetchQueue() {
   }
   const job = prefetchQueue.shift();
   const dest = cacheFilePath(job.slug, job.remoteUrl);
-  if (fs.existsSync(dest)) {
+  if (fs2.existsSync(dest)) {
     schedulePrefetchPump(50);
     return;
   }
   activePrefetchSlug = job.slug;
-  const partPath = path.join(CACHE_DIR, `${path.basename(dest)}.part.${process.pid}.${crypto.randomBytes(4).toString("hex")}`);
+  const partPath = path2.join(CACHE_DIR, `${path2.basename(dest)}.part.${process.pid}.${crypto.randomBytes(4).toString("hex")}`);
   let ws = null;
   try {
     const resp = await fetch(job.remoteUrl, {
@@ -37104,7 +37579,7 @@ async function pumpPrefetchQueue() {
       }
       return;
     }
-    ws = fs.createWriteStream(partPath);
+    ws = fs2.createWriteStream(partPath);
     let written = 0;
     let abortedForFg = false;
     const reader = resp.body.getReader();
@@ -37128,11 +37603,14 @@ async function pumpPrefetchQueue() {
     await new Promise((r, rej) => ws.end((e) => e ? rej(e) : r()));
     ws = null;
     if (!abortedForFg && written === contentLen) {
-      fs.renameSync(partPath, dest);
+      fs2.renameSync(partPath, dest);
+      CACHED_VIDEO_SET.add(path2.basename(dest));
+      CACHE_VER += 1;
+      invalidateGalleryCache();
       enforceCacheLru();
     } else {
       try {
-        fs.unlinkSync(partPath);
+        fs2.unlinkSync(partPath);
       } catch {
       }
     }
@@ -37144,7 +37622,7 @@ async function pumpPrefetchQueue() {
       }
     }
     try {
-      fs.unlinkSync(partPath);
+      fs2.unlinkSync(partPath);
     } catch {
     }
   } finally {
@@ -37152,13 +37630,15 @@ async function pumpPrefetchQueue() {
     schedulePrefetchPump(300);
   }
 }
-function serveCachedFile(req, res, filePath, contentType) {
-  const st = fs.statSync(filePath);
+function serveCachedFile(req, res, filePath, contentType, opts = { touchMtime: true }) {
+  const st = fs2.statSync(filePath);
   const total = st.size;
-  try {
-    const now = /* @__PURE__ */ new Date();
-    fs.utimesSync(filePath, now, now);
-  } catch {
+  if (opts?.touchMtime) {
+    try {
+      const now = /* @__PURE__ */ new Date();
+      fs2.utimesSync(filePath, now, now);
+    } catch {
+    }
   }
   const range = parseRangeHeader(req.headers.range, total);
   if (range) {
@@ -37175,7 +37655,7 @@ function serveCachedFile(req, res, filePath, contentType) {
       res.end();
       return;
     }
-    fs.createReadStream(filePath, { start, end }).pipe(res);
+    fs2.createReadStream(filePath, { start, end }).pipe(res);
   } else {
     res.writeHead(200, {
       ...commonMediaHeaders,
@@ -37188,16 +37668,18 @@ function serveCachedFile(req, res, filePath, contentType) {
       res.end();
       return;
     }
-    fs.createReadStream(filePath).pipe(res);
+    fs2.createReadStream(filePath).pipe(res);
   }
 }
 async function handleVideoProxy(req, res, slug, remoteUrl) {
   const dest = cacheFilePath(slug, remoteUrl);
-  if (fs.existsSync(dest)) {
+  if (CACHED_VIDEO_SET.has(path2.basename(dest)) || fs2.existsSync(dest)) {
     try {
-      serveCachedFile(req, res, dest, "video/mp4");
+      CACHED_VIDEO_SET.add(path2.basename(dest));
+      serveCachedFile(req, res, dest, "video/mp4", { touchMtime: true });
       return;
     } catch {
+      CACHED_VIDEO_SET.delete(path2.basename(dest));
     }
   }
   const ac = new AbortController();
@@ -37245,8 +37727,8 @@ async function handleVideoProxy(req, res, slug, remoteUrl) {
         expectedTotal = crInfo.total;
       }
       if (shouldCache) {
-        partPath = path.join(CACHE_DIR, `${path.basename(dest)}.part.${process.pid}.${crypto.randomBytes(4).toString("hex")}`);
-        ws = fs.createWriteStream(partPath);
+        partPath = path2.join(CACHE_DIR, `${path2.basename(dest)}.part.${process.pid}.${crypto.randomBytes(4).toString("hex")}`);
+        ws = fs2.createWriteStream(partPath);
         ws.on("error", () => {
           failed = true;
         });
@@ -37271,17 +37753,20 @@ async function handleVideoProxy(req, res, slug, remoteUrl) {
       ws = null;
       if (!failed && expectedTotal > 0 && written === expectedTotal && !ac.signal.aborted) {
         try {
-          fs.renameSync(partPath, dest);
+          fs2.renameSync(partPath, dest);
+          CACHED_VIDEO_SET.add(path2.basename(dest));
+          CACHE_VER += 1;
+          invalidateGalleryCache();
           enforceCacheLru();
         } catch {
           try {
-            fs.unlinkSync(partPath);
+            fs2.unlinkSync(partPath);
           } catch {
           }
         }
       } else {
         try {
-          fs.unlinkSync(partPath);
+          fs2.unlinkSync(partPath);
         } catch {
         }
       }
@@ -37298,7 +37783,7 @@ async function handleVideoProxy(req, res, slug, remoteUrl) {
     }
     if (partPath) {
       try {
-        fs.unlinkSync(partPath);
+        fs2.unlinkSync(partPath);
       } catch {
       }
     }
@@ -37353,11 +37838,41 @@ var mediaServer = http.createServer(async (req, res) => {
         res.end("Thumb not found");
         return;
       }
-      const ext = path.extname(thumbPath).toLowerCase();
-      serveCachedFile(req, res, thumbPath, MIME_BY_EXT[ext] || "image/webp");
+      const ext = path2.extname(thumbPath).toLowerCase();
+      const entry = getThumbCached(thumbPath, MIME_BY_EXT[ext] || "image/webp");
+      if (!entry) {
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        res.end("Thumb read error");
+        return;
+      }
+      const headers = {
+        ...commonMediaHeaders,
+        "Content-Type": entry.contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+        ETag: entry.etag,
+        "X-Cache": "L1-HIT"
+      };
+      if (req.headers["if-none-match"] === entry.etag) {
+        res.writeHead(304, headers);
+        res.end();
+        return;
+      }
+      headers["Content-Length"] = String(entry.buf.byteLength);
+      res.writeHead(200, headers);
+      if (req.method === "HEAD") {
+        res.end();
+        return;
+      }
+      res.end(entry.buf);
       return;
     }
     if (kind === "video") {
+      const localVid = findLocalRemakeVideo(raw);
+      if (localVid) {
+        const ext = path2.extname(localVid).toLowerCase();
+        serveCachedFile(req, res, localVid, MIME_BY_EXT[ext] || "video/mp4", { touchMtime: false });
+        return;
+      }
       const remoteUrl = String(raw.resultUrl || "").trim();
       if (!/^https?:\/\//i.test(remoteUrl)) {
         res.writeHead(404, { "Content-Type": "text/plain" });
@@ -37414,6 +37929,7 @@ var TOPIC_ZH = {
   untagged_other: "\u5176\u4ED6\u7CBE\u9009",
   "custom-video": "\u81EA\u5EFA\xB7\u89C6\u9891\u7075\u611F",
   "custom-image": "\u81EA\u5EFA\xB7\u56FE\u7247\u98CE\u683C",
+  "custom-remake": "\u81EA\u5EFA\xB7\u7206\u6B3E\u590D\u523B",
   "custom-craft": "\u81EA\u5EFA\xB7\u521B\u4F5C\u65B9\u6CD5"
 };
 var REF_RE = /((?<!无需)(?<!不需要)(?<!不用)(?<!无)参考图|首帧|大头照|三视图|输入图像|输入图片|@图片|first\s+frame|(?<!no\s)reference\s+image|input\s+image|identity\s+lock|我和30年后的自己|保留人物容貌|保持其相似度|图\s*1|图\s*2)/i;
@@ -37501,8 +38017,8 @@ var REALISM_PATCHES = [
 ];
 function readJsonSafe(filePath, fallback) {
   try {
-    if (!fs.existsSync(filePath)) return fallback;
-    return JSON.parse(fs.readFileSync(filePath, "utf-8"));
+    if (!fs2.existsSync(filePath)) return fallback;
+    return JSON.parse(fs2.readFileSync(filePath, "utf-8"));
   } catch {
     return fallback;
   }
@@ -37567,22 +38083,28 @@ function getImageSize(buf) {
 }
 function findThumbFile(slug, localThumb, isCustom) {
   if (localThumb) {
-    const p = path.join(THUMBS_DIR, path.basename(localThumb));
-    if (fs.existsSync(p)) return p;
+    const p = path2.join(THUMBS_DIR, path2.basename(localThumb));
+    if (fs2.existsSync(p)) return p;
   }
   const prefixes = isCustom ? [`custom_${slug}`, slug] : [slug];
   for (const pre of prefixes) {
     for (const ext of [".webp", ".jpg", ".png"]) {
-      const p = path.join(THUMBS_DIR, `${pre}${ext}`);
-      if (fs.existsSync(p)) return p;
+      const p = path2.join(THUMBS_DIR, `${pre}${ext}`);
+      if (fs2.existsSync(p)) return p;
     }
   }
   return null;
 }
 function loadLibrary() {
+  const museSig = getFileSig(PROMPTS_JSON);
+  const customSig = getFileSig(CUSTOM_JSON);
+  if (LIB_CACHE.museData && LIB_CACHE.customData && LIB_CACHE.museSig === museSig && LIB_CACHE.customSig === customSig) {
+    return LIB_CACHE;
+  }
   const museData = readJsonSafe(PROMPTS_JSON, { generatedAt: "", topics: [], prompts: [] });
   const customData = readJsonSafe(CUSTOM_JSON, { updatedAt: "", topics: [], prompts: [] });
   const topicMeta = /* @__PURE__ */ new Map();
+  const bySlug = /* @__PURE__ */ new Map();
   for (const t of customData.topics || []) {
     if (t?.slug) {
       topicMeta.set(t.slug, { name: t.nameZh || t.titleZh || TOPIC_ZH[t.slug] || t.slug, source: "custom" });
@@ -37598,13 +38120,29 @@ function loadLibrary() {
       topicMeta.set(slug, { name, source: slug.startsWith("custom-") ? "custom" : "muse" });
     }
   }
-  return { museData, customData, topicMeta };
+  for (const x of customData.prompts || []) {
+    if (x?.slug) bySlug.set(String(x.slug), { raw: x, source: "custom" });
+  }
+  for (const x of museData.prompts || []) {
+    if (x?.slug && !bySlug.has(String(x.slug))) {
+      bySlug.set(String(x.slug), { raw: x, source: "muse" });
+    }
+  }
+  LIB_CACHE.museSig = museSig;
+  LIB_CACHE.customSig = customSig;
+  LIB_CACHE.museData = museData;
+  LIB_CACHE.customData = customData;
+  LIB_CACHE.topicMeta = topicMeta;
+  LIB_CACHE.bySlug = bySlug;
+  LIB_CACHE.galleryIndex = null;
+  LIB_CACHE.galleryCacheVer = -1;
+  return LIB_CACHE;
 }
 function buildCompactItem(raw, source, topicMeta) {
   const isCustom = source === "custom";
   const slug = String(raw.slug || "");
   const kind = raw.kind || "video";
-  const defaultTopic = kind === "image" ? "custom-image" : kind === "guide" ? "custom-craft" : "custom-video";
+  const defaultTopic = kind === "image" ? "custom-image" : kind === "remake" ? "custom-remake" : kind === "guide" ? "custom-craft" : "custom-video";
   const tslug = raw.topicSlug || (isCustom ? defaultTopic : "untagged_other");
   if (!topicMeta.has(tslug)) {
     topicMeta.set(tslug, { name: TOPIC_ZH[tslug] || tslug, source });
@@ -37616,19 +38154,23 @@ ${pen}`);
   const hasAgentNote = AGENT_NOTE_RE.test(pzh);
   const thumbPath = findThumbFile(slug, raw.localThumb, isCustom);
   let [w, h] = parseRatioFallback(raw.ratio);
+  let thumbVer = 0;
   if (thumbPath) {
-    try {
-      const sz = getImageSize(fs.readFileSync(thumbPath));
-      if (sz) [w, h] = sz;
-    } catch {
-    }
+    const sz = readImageSizeFast(thumbPath);
+    if (sz) [w, h] = sz;
+    const dimHit = THUMB_DIM_CACHE.get(thumbPath);
+    thumbVer = dimHit?.mtimeMs || 0;
   }
   const remoteThumbUrl = raw.coverUrl || "";
-  const thumbUrl = thumbPath ? `${MEDIA_ORIGIN}/m/${MEDIA_TOKEN}/thumb/${encodeURIComponent(slug)}` : remoteThumbUrl;
+  const thumbUrl = thumbPath ? `${MEDIA_ORIGIN}/m/${MEDIA_TOKEN}/thumb/${encodeURIComponent(slug)}${thumbVer ? `?v=${thumbVer}` : ""}` : remoteThumbUrl;
   const remoteMediaUrl = String(raw.resultUrl || "").trim();
   const isHttpMedia = /^https?:\/\//i.test(remoteMediaUrl);
-  const mediaUrl = kind === "video" && isHttpMedia ? `${MEDIA_ORIGIN}/m/${MEDIA_TOKEN}/video/${encodeURIComponent(slug)}` : remoteMediaUrl;
-  const cached2 = kind === "video" && isHttpMedia ? fs.existsSync(cacheFilePath(slug, remoteMediaUrl)) : false;
+  const localVideoPath = findLocalRemakeVideo(raw);
+  const hasLocalVideo = Boolean(localVideoPath);
+  const isVideoPlayable = (kind === "video" || kind === "remake") && (hasLocalVideo || isHttpMedia);
+  const mediaUrl = isVideoPlayable ? `${MEDIA_ORIGIN}/m/${MEDIA_TOKEN}/video/${encodeURIComponent(slug)}` : remoteMediaUrl;
+  const cached2 = hasLocalVideo || kind === "video" && isHttpMedia && CACHED_VIDEO_SET.has(path2.basename(cacheFilePath(slug, remoteMediaUrl)));
+  const remakeStatus = kind === "remake" ? raw.remakeStatus || (pzh ? "done" : "todo") : "";
   return {
     slug,
     title: raw.titleZh || raw.titleEn || slug,
@@ -37649,23 +38191,46 @@ ${pen}`);
     remoteThumbUrl,
     mediaUrl,
     remoteMediaUrl,
+    hasLocalVideo,
+    localVideoPath,
+    remakeStatus,
     cached: cached2,
     notes: String(raw.notes || "").trim()
   };
 }
 function getGalleryIndex() {
-  const { museData, customData, topicMeta } = loadLibrary();
+  const lib = loadLibrary();
+  if (lib.galleryIndex && lib.galleryCacheVer === CACHE_VER) {
+    return { ...lib.galleryIndex, cacheStats: getCacheStats() };
+  }
+  const { museData, customData, topicMeta } = lib;
   const items = [];
-  for (const x of customData.prompts || []) {
-    if (x?.slug) items.push(buildCompactItem(x, "custom", topicMeta));
-  }
-  for (const x of museData.prompts || []) {
-    if (x?.slug) items.push(buildCompactItem(x, "muse", topicMeta));
-  }
+  const topicCounts = /* @__PURE__ */ new Map();
+  let videos = 0;
+  let images = 0;
+  let remakes = 0;
+  let remakesTodo = 0;
+  let remakesDone = 0;
+  let guides = 0;
+  const pushItem = (raw, source) => {
+    if (!raw?.slug) return;
+    const it = buildCompactItem(raw, source, topicMeta);
+    items.push(it);
+    topicCounts.set(it.topic, (topicCounts.get(it.topic) || 0) + 1);
+    if (it.kind === "video") videos += 1;
+    else if (it.kind === "image") images += 1;
+    else if (it.kind === "remake") {
+      remakes += 1;
+      if (it.remakeStatus === "done") remakesDone += 1;
+      else remakesTodo += 1;
+    } else if (it.kind === "guide") guides += 1;
+  };
+  for (const x of customData.prompts || []) pushItem(x, "custom");
+  for (const x of museData.prompts || []) pushItem(x, "muse");
   const customTopics = [];
   const museTopics = [];
   for (const [slug, info] of topicMeta.entries()) {
-    const count = items.reduce((acc, it) => acc + (it.topic === slug ? 1 : 0), 0);
+    const count = topicCounts.get(slug) || 0;
     const entry = { slug, name: info.name, count, source: info.source };
     if (info.source === "custom") customTopics.push(entry);
     else if (count > 0) museTopics.push(entry);
@@ -37674,29 +38239,30 @@ function getGalleryIndex() {
   const museDate = String(museData.generatedAt || "");
   const customDate = String(customData.updatedAt || "");
   const updatedAt = museDate >= customDate ? museDate : customDate;
-  return {
+  const built = {
     updatedAt,
     siteUrl: SITE_URL,
     total: items.length,
     museCount: (museData.prompts || []).length,
     customCount: (customData.prompts || []).length,
-    videos: items.filter((i) => i.kind === "video").length,
-    images: items.filter((i) => i.kind === "image").length,
-    guides: items.filter((i) => i.kind === "guide").length,
-    cacheStats: getCacheStats(),
+    videos,
+    images,
+    remakes,
+    remakesTodo,
+    remakesDone,
+    guides,
     topics: [...customTopics, ...museTopics],
     items
   };
+  lib.galleryIndex = built;
+  lib.galleryCacheVer = CACHE_VER;
+  return { ...built, cacheStats: getCacheStats() };
 }
 function getPromptDetail(slug) {
-  const { museData, customData, topicMeta } = loadLibrary();
-  let raw = (customData.prompts || []).find((x) => x.slug === slug);
-  let source = "custom";
-  if (!raw) {
-    raw = (museData.prompts || []).find((x) => x.slug === slug);
-    source = "muse";
-  }
-  if (!raw) return null;
+  const { bySlug, topicMeta } = loadLibrary();
+  const hit = bySlug.get(slug);
+  if (!hit) return null;
+  const { raw, source } = hit;
   const compact = buildCompactItem(raw, source, topicMeta);
   return {
     ...compact,
@@ -37707,62 +38273,69 @@ function getPromptDetail(slug) {
     updatedAt: String(raw.updatedAt || "").trim()
   };
 }
-function getStudioMeta() {
-  const pluginJson = readJsonSafe(path.join(PLUGIN_ROOT, "plugin.json"), {});
-  const museData = readJsonSafe(PROMPTS_JSON, { prompts: [] });
-  const customData = readJsonSafe(CUSTOM_JSON, { prompts: [] });
+function getStudioMeta(pluginUpdateOverride = null) {
+  const pluginJson = readJsonSafe(path2.join(PLUGIN_ROOT2, "plugin.json"), {});
+  const { museData, customData } = loadLibrary();
   const museCount = (museData.prompts || []).length;
   const customCount = (customData.prompts || []).length;
+  const { extras, hasWechatClip } = discoverExtraSkills();
+  const publishLayer = extras.length > 0 ? "\u2464 \u53D1\u5E03\u5C42" : "\u2463 \u53D1\u5E03\u5C42";
+  const skills = [
+    {
+      id: "muse-prompts",
+      layer: "\u2460 \u6837\u7247\u5E93",
+      name: "AI \u7075\u611F\u753B\u5ECA\uFF08muse-prompts\uFF09",
+      summary: `Muse \u7CBE\u9009 ${museCount} \u6761 + \u81EA\u5EFA\u7075\u611F ${customCount} \u6761\uFF0C\u771F\u5B9E\u5BBD\u9AD8\u6BD4\u7011\u5E03\u6D41\u3001\u76F4\u8FDE\u64AD\u7247\u4E0E\u77ED\u53E3\u4EE4\u6539\u5199\u3002`,
+      skillPath: path2.join(MUSE_SKILL_DIR, "SKILL.md")
+    },
+    {
+      id: "realistic-portrait-craft",
+      layer: "\u2461 \u624B\u827A\u5C42",
+      name: "\u5199\u5B9E\u4EBA\u50CF 1.0+2.0\uFF08realistic-portrait-craft\uFF09",
+      summary: "\u53BB\u5851\u6599\u611F\u3001\u57FA\u51C6\u951A\u70B9\u9501\u8138\u300124mm \u624B\u673A\u5927\u666F\u6DF1\u3001\u73AF\u5883\u5149\u53CD\u8272\u3001\u7EDF\u4E00 CMOS \u566A\u70B9\u4E0E 5 \u9879\u5E9F\u7247\u8BCA\u65AD\u3002",
+      skillPath: path2.join(REALISM_SKILL_DIR, "SKILL.md")
+    },
+    {
+      id: "midjourney-v9",
+      layer: "\u2462 \u5DE5\u5177\u5C42",
+      name: "Midjourney V9\uFF08midjourney-v9\uFF09",
+      summary: "\u9876\u90E8 5 \u69FD\u4F4D\u6743\u529B\u5206\u914D\u3001\u63D0\u793A\u8BCD\u51CF\u6CD5\u3001\u5C40\u90E8\u7F16\u8F91/\u6362\u98CE/\u6269\u56FE/4K \u4E0E\u539F\u751F\u56FE\u751F\u89C6\u9891\u907F\u5751\u3002",
+      skillPath: path2.join(MJ_SKILL_DIR, "SKILL.md")
+    },
+    ...extras,
+    {
+      id: "multi-platform-publish",
+      layer: publishLayer,
+      name: "\u591A\u5E73\u53F0\u5305\u88C5\u4E0E\u53D1\u5E03\uFF08multi-platform-publish\uFF09",
+      summary: "\u81EA\u52A8\u88C1\u5207 6 \u5E73\u53F0\u5C01\u9762\u4E0E\u5B89\u5168\u533A\u9884\u89C8\u56FE\u3001\u5DEE\u5F02\u5316\u6807\u9898\u7B80\u4ECB\u6807\u7B7E\u3001ChatCut \u514D\u8D39\u8F85\u52A9\u4E0A\u4F20\uFF08\u9ED8\u8BA4\u505C\u5728\u53D1\u5E03\u524D\uFF09\u4E0E\u590D\u76D8\u3002",
+      skillPath: path2.join(PUBLISH_SKILL_DIR, "SKILL.md")
+    }
+  ];
+  const publishSpecs = PUBLISH_SPECS.map(
+    (sp) => sp.platform === "\u5FAE\u4FE1\u516C\u4F17\u53F7" && hasWechatClip ? { ...sp, channel: "\u5DF2\u88C5\u5199\u4F5C\u6280\u80FD\u7684 wechat_clip.py\uFF08\u2318V \u4E00\u952E\u5E26\u56FE\uFF09" } : sp
+  );
   return {
     pluginName: pluginJson.displayName || "AI \u521B\u4F5C\u5957\u4EF6",
-    version: pluginJson.version || "1.4.0",
+    version: pluginJson.version || "2.1.0",
     siteUrl: SITE_URL,
+    repoUrl: ORIGIN_REPO_URL,
     museCount,
     customCount,
     totalCount: museCount + customCount,
     inboxConfigured: readInboxConfig().configured,
-    pluginUpdate: pluginUpdateState,
-    skills: [
-      {
-        id: "muse-prompts",
-        layer: "\u2460 \u6837\u7247\u5E93",
-        name: "AI \u7075\u611F\u753B\u5ECA\uFF08muse-prompts\uFF09",
-        summary: `Muse \u7CBE\u9009 ${museCount} \u6761 + \u81EA\u5EFA\u7075\u611F ${customCount} \u6761\uFF0C\u771F\u5B9E\u5BBD\u9AD8\u6BD4\u7011\u5E03\u6D41\u3001\u76F4\u8FDE\u64AD\u7247\u4E0E\u77ED\u53E3\u4EE4\u6539\u5199\u3002`,
-        skillPath: path.join(MUSE_SKILL_DIR, "SKILL.md")
-      },
-      {
-        id: "realistic-portrait-craft",
-        layer: "\u2461 \u624B\u827A\u5C42",
-        name: "\u5199\u5B9E\u4EBA\u50CF 1.0+2.0\uFF08realistic-portrait-craft\uFF09",
-        summary: "\u53BB\u5851\u6599\u611F\u3001\u57FA\u51C6\u951A\u70B9\u9501\u8138\u300124mm \u624B\u673A\u5927\u666F\u6DF1\u3001\u73AF\u5883\u5149\u53CD\u8272\u3001\u7EDF\u4E00 CMOS \u566A\u70B9\u4E0E 5 \u9879\u5E9F\u7247\u8BCA\u65AD\u3002",
-        skillPath: path.join(REALISM_SKILL_DIR, "SKILL.md")
-      },
-      {
-        id: "midjourney-v9",
-        layer: "\u2462 \u5DE5\u5177\u5C42",
-        name: "Midjourney V9\uFF08midjourney-v9\uFF09",
-        summary: "\u9876\u90E8 5 \u69FD\u4F4D\u6743\u529B\u5206\u914D\u3001\u63D0\u793A\u8BCD\u51CF\u6CD5\u3001\u5C40\u90E8\u7F16\u8F91/\u6362\u98CE/\u6269\u56FE/4K \u4E0E\u539F\u751F\u56FE\u751F\u89C6\u9891\u907F\u5751\u3002",
-        skillPath: path.join(MJ_SKILL_DIR, "SKILL.md")
-      },
-      {
-        id: "multi-platform-publish",
-        layer: "\u2463 \u53D1\u5E03\u5C42",
-        name: "\u591A\u5E73\u53F0\u5305\u88C5\u4E0E\u53D1\u5E03\uFF08multi-platform-publish\uFF09",
-        summary: "\u81EA\u52A8\u88C1\u5207 6 \u5E73\u53F0\u5C01\u9762\u4E0E\u5B89\u5168\u533A\u9884\u89C8\u56FE\u3001\u5DEE\u5F02\u5316\u6807\u9898\u7B80\u4ECB\u6807\u7B7E\u3001ChatCut \u514D\u8D39\u8F85\u52A9\u4E0A\u4F20\uFF08\u9ED8\u8BA4\u505C\u5728\u53D1\u5E03\u524D\uFF09\u4E0E\u590D\u76D8\u3002",
-        skillPath: path.join(PUBLISH_SKILL_DIR, "SKILL.md")
-      }
-    ],
+    pluginUpdate: pluginUpdateOverride || pluginUpdateState,
+    skills,
     realismScenes: REALISM_SCENES,
     realismPatches: REALISM_PATCHES,
-    publishSpecs: PUBLISH_SPECS
+    publishSpecs
   };
 }
-var INBOX_CONFIG_PATH = path.join(os.homedir(), ".config", "ai-creator-kit", "inbox.json");
-var LOCAL_INBOX_PATH = path.join(os.homedir(), ".cache", "ai-creator-kit", "local-inbox.json");
-var INBOX_WORKER_PY = path.join(os.homedir(), ".local", "share", "ai-creator-kit-sync", "inbox_worker.py");
+var INBOX_CONFIG_PATH = path2.join(os2.homedir(), ".config", "ai-creator-kit", "inbox.json");
+var LOCAL_INBOX_PATH = path2.join(os2.homedir(), ".cache", "ai-creator-kit", "local-inbox.json");
+var INBOX_WORKER_PY = path2.join(os2.homedir(), ".local", "share", "ai-creator-kit-sync", "inbox_worker.py");
 function readInboxConfig() {
   try {
-    const raw = JSON.parse(fs.readFileSync(INBOX_CONFIG_PATH, "utf-8"));
+    const raw = JSON.parse(fs2.readFileSync(INBOX_CONFIG_PATH, "utf-8"));
     const workerUrl = String(raw?.workerUrl || "").trim().replace(/\/+$/, "");
     const token = String(raw?.token || "").trim();
     if (workerUrl && token && /^https:\/\//i.test(workerUrl)) {
@@ -37777,14 +38350,14 @@ function writeInboxConfig(workerUrl, token) {
   const cleanTok = String(token || "").trim();
   if (!/^https:\/\//i.test(cleanUrl)) throw new Error("Worker \u5730\u5740\u5FC5\u987B\u4EE5 https:// \u5F00\u5934");
   if (!cleanTok) throw new Error("\u8BBF\u95EE\u53E3\u4EE4\u4E0D\u80FD\u4E3A\u7A7A");
-  fs.mkdirSync(path.dirname(INBOX_CONFIG_PATH), { recursive: true, mode: 448 });
-  fs.writeFileSync(
+  fs2.mkdirSync(path2.dirname(INBOX_CONFIG_PATH), { recursive: true, mode: 448 });
+  fs2.writeFileSync(
     INBOX_CONFIG_PATH,
     JSON.stringify({ workerUrl: cleanUrl, token: cleanTok, enableAiSummary: true, dailyAiLimit: 20 }, null, 2) + "\n",
     { encoding: "utf-8", mode: 384 }
   );
   try {
-    fs.chmodSync(INBOX_CONFIG_PATH, 384);
+    fs2.chmodSync(INBOX_CONFIG_PATH, 384);
   } catch {
   }
   return { configured: true, workerUrl: cleanUrl, token: cleanTok };
@@ -37816,7 +38389,26 @@ async function handleInboxThumbProxy(req, res, targetUrlStr) {
     res.end("Forbidden URL");
     return;
   }
-  const upstream = await fetch(parsed.toString(), {
+  const cacheKey = parsed.toString();
+  const cached2 = INBOX_THUMB_CACHE.get(cacheKey);
+  if (cached2) {
+    INBOX_THUMB_CACHE.delete(cacheKey);
+    INBOX_THUMB_CACHE.set(cacheKey, cached2);
+    res.writeHead(200, {
+      "Content-Type": cached2.contentType,
+      "Content-Length": String(cached2.buf.byteLength),
+      "Cache-Control": "public, max-age=86400",
+      "X-Cache": "L1-HIT",
+      ...commonMediaHeaders
+    });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    res.end(cached2.buf);
+    return;
+  }
+  const upstream = await fetch(cacheKey, {
     headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0 Safari/537.36" },
     redirect: "follow",
     signal: AbortSignal.timeout(1e4)
@@ -37850,24 +38442,36 @@ async function handleInboxThumbProxy(req, res, targetUrlStr) {
     res.end("Image too large");
     return;
   }
+  const buf = Buffer.from(ab);
+  if (buf.byteLength <= 4 * 1024 * 1024) {
+    const counter = { bytes: inboxThumbBytes };
+    cacheLruSet(INBOX_THUMB_CACHE, cacheKey, { buf, contentType: ct }, buf.byteLength, INBOX_THUMB_MAX_ITEMS, INBOX_THUMB_MAX_BYTES, counter);
+    inboxThumbBytes = counter.bytes;
+  }
   res.writeHead(200, {
     "Content-Type": ct,
-    "Cache-Control": "private, max-age=3600",
+    "Content-Length": String(buf.byteLength),
+    "Cache-Control": "public, max-age=86400",
+    "X-Cache": "MISS",
     ...commonMediaHeaders
   });
-  res.end(Buffer.from(ab));
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+  res.end(buf);
 }
 function readLocalInbox() {
   try {
-    const arr = JSON.parse(fs.readFileSync(LOCAL_INBOX_PATH, "utf-8"));
+    const arr = JSON.parse(fs2.readFileSync(LOCAL_INBOX_PATH, "utf-8"));
     return Array.isArray(arr) ? arr : [];
   } catch {
     return [];
   }
 }
 function writeLocalInbox(items) {
-  fs.mkdirSync(path.dirname(LOCAL_INBOX_PATH), { recursive: true });
-  fs.writeFileSync(LOCAL_INBOX_PATH, JSON.stringify(items.slice(0, 300), null, 2) + "\n", "utf-8");
+  fs2.mkdirSync(path2.dirname(LOCAL_INBOX_PATH), { recursive: true });
+  fs2.writeFileSync(LOCAL_INBOX_PATH, JSON.stringify(items.slice(0, 300), null, 2) + "\n", "utf-8");
 }
 function computeInboxCounts(items) {
   const counts = { pending: 0, ready: 0, approved: 0, rejected: 0, unread: 0 };
@@ -38019,25 +38623,29 @@ async function getInboxState(statusFilter = "unread", limit = 60) {
 }
 var server = new McpServer({
   name: "ai-creator-kit-studio",
-  version: "1.4.0"
+  version: "2.0.0"
 });
 server.registerResource(
   "creator-studio-ui",
   APP_URI,
   {
     title: "AI \u521B\u4F5C\u5957\u4EF6\u5DE5\u4F5C\u53F0",
-    description: "\u81EA\u9002\u5E94\u6D45/\u6DF1\u53CC\u4E3B\u9898\u7684 AI \u7075\u611F\u753B\u5ECA\u3001\u5199\u5B9E\u62FC\u8BCD\u5668\u3001MJ V9 \u901F\u67E5\u4E0E\u81EA\u5EFA\u7075\u611F\u7BA1\u7406\u754C\u9762",
+    description: "Apple / ChatGPT \u98CE\u683C\u81EA\u9002\u5E94\u6D45/\u6DF1\u53CC\u4E3B\u9898 AI \u521B\u4F5C\u5DE5\u4F5C\u53F0",
     mimeType: APP_MIME,
     _meta: APP_META
   },
   async () => {
-    const html = fs.readFileSync(HTML_PATH, "utf-8");
+    const sig = getFileSig(HTML_PATH);
+    if (HTML_CACHE.sig !== sig || !HTML_CACHE.html) {
+      HTML_CACHE.html = fs2.readFileSync(HTML_PATH, "utf-8");
+      HTML_CACHE.sig = sig;
+    }
     return {
       contents: [
         {
           uri: APP_URI,
           mimeType: APP_MIME,
-          text: html,
+          text: HTML_CACHE.html,
           _meta: APP_META
         }
       ]
@@ -38048,9 +38656,9 @@ server.registerTool(
   "open_creator_studio",
   {
     title: "AI \u521B\u4F5C\u5957\u4EF6",
-    description: "\u6253\u5F00\u300CAI \u521B\u4F5C\u5957\u4EF6\u300D\u53EF\u89C6\u5316\u5DE5\u4F5C\u53F0\uFF08\u7075\u611F\u753B\u5ECA\u76F4\u64AD\u89C6\u9891\u3001\u5199\u5B9E\u4EBA\u50CF\u62FC\u8BCD\u5668\u3001MJ V9 \u69FD\u4F4D\u901F\u67E5\u3001\u81EA\u5EFA\u7075\u611F\u5F55\u5165\u4E0E\u4E00\u952E\u53D1\u5E03\uFF09\u3002",
+    description: "\u6253\u5F00\u300CAI \u521B\u4F5C\u5957\u4EF6\u300D\u53EF\u89C6\u5316\u5DE5\u4F5C\u53F0\uFF08\u7075\u611F\u753B\u5ECA\u76F4\u64AD\u89C6\u9891\u3001\u6536\u96C6\u7BB1\u3001\u521B\u4F5C\u5DE5\u574A\u3001\u81EA\u5EFA\u5F55\u5165\u4E0E\u4E00\u952E\u53D1\u5E03\uFF09\u3002",
     inputSchema: {
-      tab: external_exports.enum(["gallery", "inbox", "realism", "mj", "publish", "manage"]).optional().describe("\u521D\u59CB\u6807\u7B7E\u9875"),
+      tab: external_exports.enum(["gallery", "inbox", "craft", "realism", "mj", "publish", "manage"]).optional().describe("\u521D\u59CB\u6807\u7B7E\u9875\uFF08\u517C\u5BB9\u65E7\u7248 realism/mj/publish\uFF09"),
       query: external_exports.string().optional().describe("\u521D\u59CB\u641C\u7D22\u8BCD"),
       slug: external_exports.string().optional().describe("\u6253\u5F00\u540E\u76F4\u63A5\u9884\u89C8\u7684\u7075\u611F slug")
     },
@@ -38058,15 +38666,14 @@ server.registerTool(
       ui: { resourceUri: APP_URI },
       "com.google.antigravity/ui": {
         entrypoints: [
-          { type: "aux_pane", title: "AI \u521B\u4F5C\u5957\u4EF6" },
+          { type: "aux_pane", title: "AI \u521B\u4F5C\u5957\u4EF6", hideFloatingComposer: true },
           { type: "global", title: "AI \u521B\u4F5C\u5957\u4EF6" }
         ]
       }
     }
   },
   async (args = {}) => {
-    const museData = readJsonSafe(PROMPTS_JSON, { prompts: [] });
-    const customData = readJsonSafe(CUSTOM_JSON, { prompts: [] });
+    const { museData, customData } = loadLibrary();
     const museCount = (museData.prompts || []).length;
     const customCount = (customData.prompts || []).length;
     const payload = {
@@ -38138,7 +38745,8 @@ server.registerTool(
     _meta: { ui: { visibility: ["app"] } }
   },
   async () => {
-    const meta3 = getStudioMeta();
+    const updateState = await resolveEffectiveUpdateState();
+    const meta3 = getStudioMeta(updateState);
     return {
       content: [{ type: "text", text: `${meta3.pluginName} v${meta3.version}` }],
       structuredContent: meta3
@@ -38153,7 +38761,7 @@ server.registerTool(
     inputSchema: {
       slug: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/),
       title: external_exports.string().min(1),
-      kind: external_exports.enum(["video", "image", "guide"]),
+      kind: external_exports.enum(["video", "image", "remake", "guide"]),
       ratio: external_exports.string().optional(),
       model: external_exports.string().optional(),
       tags: external_exports.string().optional(),
@@ -38161,6 +38769,8 @@ server.registerTool(
       notes: external_exports.string().optional(),
       mediaUrl: external_exports.string().optional(),
       sourceUrl: external_exports.string().optional(),
+      localVideo: external_exports.string().optional(),
+      remakeStatus: external_exports.enum(["todo", "done"]).optional(),
       needsRef: external_exports.boolean().optional(),
       update: external_exports.boolean().optional()
     },
@@ -38183,10 +38793,13 @@ server.registerTool(
     if (args.notes) cmdArgs.push("--notes", args.notes.trim());
     if (args.mediaUrl) cmdArgs.push("--media-url", args.mediaUrl.trim());
     if (args.sourceUrl) cmdArgs.push("--source-url", args.sourceUrl.trim());
+    if (args.localVideo) cmdArgs.push("--local-video", args.localVideo.trim());
+    if (args.remakeStatus) cmdArgs.push("--remake-status", args.remakeStatus);
     if (typeof args.needsRef === "boolean") cmdArgs.push("--needs-ref", args.needsRef ? "true" : "false");
     if (args.update) cmdArgs.push("--update");
     try {
-      const { stdout, stderr } = await execFileAsync("python3", cmdArgs, { timeout: 6e4 });
+      const { stdout, stderr } = await execFileAsync2("python3", cmdArgs, { timeout: 6e4 });
+      invalidateGalleryCache();
       const meta3 = getStudioMeta();
       return {
         content: [{ type: "text", text: (stdout || "\u5DF2\u4FDD\u5B58\u81EA\u5EFA\u7075\u611F").trim() }],
@@ -38218,8 +38831,8 @@ server.registerTool(
     _meta: { ui: { visibility: ["app"] } }
   },
   async ({ syncUpstream = false, message } = {}) => {
-    const repoDir = (process.env.AI_GALLERY_REPO_DIR || "").trim();
-    const hasPagesRepo = Boolean(repoDir && fs.existsSync(repoDir));
+    const repoDir = resolvePagesRepoDir();
+    const hasPagesRepo = Boolean(repoDir && fs2.existsSync(repoDir));
     const cmdArgs = hasPagesRepo ? [
       DEPLOY_PY,
       "--repo-dir",
@@ -38229,7 +38842,8 @@ server.registerTool(
       message && message.trim() || (syncUpstream ? "\u540C\u6B65 Muse \u63D0\u793A\u8BCD\u5E93" : "\u66F4\u65B0 AI \u7075\u611F\u753B\u5ECA")
     ] : syncUpstream ? [SYNC_PY] : [SYNC_PY, "--rebuild-only"];
     try {
-      const { stdout, stderr } = await execFileAsync("python3", cmdArgs, { timeout: 12e4 });
+      const { stdout, stderr } = await execFileAsync2("python3", cmdArgs, { timeout: 12e4 });
+      invalidateGalleryCache();
       const index = getGalleryIndex();
       return {
         content: [
@@ -38253,6 +38867,30 @@ server.registerTool(
         content: [{ type: "text", text: `\u53D1\u5E03\u5931\u8D25\uFF1A${err.stderr || err.message}` }]
       };
     }
+  }
+);
+server.registerTool(
+  "app_check_plugin_update",
+  {
+    title: "Check and pull plugin updates from GitHub (app only)",
+    description: "Safely checks juzi1234566/ai-creator-kit and runs git pull --ff-only when tracked files are clean.",
+    inputSchema: {
+      force: external_exports.boolean().optional()
+    },
+    _meta: { ui: { visibility: ["app"] } }
+  },
+  async ({ force = true } = {}) => {
+    const res = await checkAndPullPluginUpdate({ force, pluginRoot: PLUGIN_ROOT2 });
+    pluginUpdateState = res;
+    if (res.status === "updated") {
+      invalidateGalleryCache();
+    }
+    const effective = await resolveEffectiveUpdateState();
+    return {
+      isError: !effective.ok && effective.status === "error",
+      content: [{ type: "text", text: effective.summary }],
+      structuredContent: effective
+    };
   }
 );
 server.registerTool(
@@ -38311,12 +38949,12 @@ server.registerTool(
     let freedBytes = 0;
     prefetchQueue.length = 0;
     try {
-      for (const f of fs.readdirSync(CACHE_DIR)) {
+      for (const f of fs2.readdirSync(CACHE_DIR)) {
         if (!f.endsWith(".mp4") && !f.includes(".part.")) continue;
-        const full = path.join(CACHE_DIR, f);
+        const full = path2.join(CACHE_DIR, f);
         try {
-          const st = fs.statSync(full);
-          fs.unlinkSync(full);
+          const st = fs2.statSync(full);
+          fs2.unlinkSync(full);
           removed += 1;
           freedBytes += st.size;
         } catch {
@@ -38324,29 +38962,13 @@ server.registerTool(
       }
     } catch {
     }
+    CACHED_VIDEO_SET.clear();
+    CACHE_VER += 1;
+    invalidateGalleryCache();
     const stats = getCacheStats();
     return {
       content: [{ type: "text", text: `\u5DF2\u6E05\u7406 ${removed} \u4E2A\u7F13\u5B58\u6587\u4EF6\uFF0C\u91CA\u653E ${Math.round(freedBytes / 1048576 * 10) / 10} MB\u3002` }],
       structuredContent: { ok: true, removed, freedMb: Math.round(freedBytes / 1048576 * 10) / 10, ...stats }
-    };
-  }
-);
-server.registerTool(
-  "app_check_plugin_update",
-  {
-    title: "Check and pull plugin updates from GitHub (app only)",
-    description: "Safely checks juzi1234566/ai-creator-kit and runs git pull --ff-only when clean and behind.",
-    inputSchema: {
-      force: external_exports.boolean().optional()
-    },
-    _meta: { ui: { visibility: ["app"] } }
-  },
-  async ({ force = true } = {}) => {
-    const res = await checkAndPullPluginUpdate({ force });
-    return {
-      isError: !res.ok && res.status === "error",
-      content: [{ type: "text", text: res.summary }],
-      structuredContent: res
     };
   }
 );
@@ -38473,10 +39095,10 @@ server.registerTool(
     try {
       const cfg = readInboxConfig();
       if (cfg.configured) {
-        if (fs.existsSync(INBOX_WORKER_PY)) {
+        if (fs2.existsSync(INBOX_WORKER_PY)) {
           const args = [INBOX_WORKER_PY, "--all-unenriched"];
           if (id) args.push("--id", id);
-          const { stdout } = await execFileAsync("python3", args, { timeout: 9e4 });
+          const { stdout } = await execFileAsync2("python3", args, { timeout: 9e4 });
           return { content: [{ type: "text", text: (stdout || "\u6574\u7406\u5B8C\u6210").trim() }], structuredContent: { ok: true, log: (stdout || "").trim() } };
         }
         const res = await inboxWorkerFetch(cfg, "GET", "/api/items?status=pending&limit=20");
@@ -38517,7 +39139,7 @@ server.registerTool(
       id: external_exports.string().min(1),
       slug: external_exports.string().min(1),
       title: external_exports.string().min(1),
-      kind: external_exports.enum(["video", "image", "guide"]),
+      kind: external_exports.enum(["video", "image", "remake", "guide"]),
       ratio: external_exports.string().optional(),
       model: external_exports.string().optional(),
       tags: external_exports.string().optional(),
@@ -38526,6 +39148,8 @@ server.registerTool(
       mediaUrl: external_exports.string().optional(),
       sourceUrl: external_exports.string().optional(),
       thumbUrl: external_exports.string().optional(),
+      localVideo: external_exports.string().optional(),
+      remakeStatus: external_exports.enum(["todo", "done"]).optional(),
       needsRef: external_exports.boolean().optional()
     },
     _meta: { ui: { visibility: ["app"] } }
@@ -38549,14 +39173,18 @@ server.registerTool(
                 const ext = ct.includes("png") ? ".png" : ct.includes("webp") ? ".webp" : ".jpg";
                 const ab = await tr.arrayBuffer();
                 if (ab.byteLength > 500 && ab.byteLength < 10 * 1024 * 1024) {
-                  tmpThumb = path.join(os.tmpdir(), `ck-inbox-${safeSlug}-${Date.now()}${ext}`);
-                  fs.writeFileSync(tmpThumb, Buffer.from(ab));
+                  tmpThumb = path2.join(os2.tmpdir(), `ck-inbox-${safeSlug}-${Date.now()}${ext}`);
+                  fs2.writeFileSync(tmpThumb, Buffer.from(ab));
                 }
               }
             }
           }
         } catch {
         }
+      }
+      let localVideoPath = args.localVideo ? args.localVideo.trim() : "";
+      if (args.kind === "remake" && !localVideoPath && args.sourceUrl && /douyin\.com/i.test(args.sourceUrl)) {
+        localVideoPath = await downloadDouyinVideoToLocal(args.sourceUrl.trim(), safeSlug);
       }
       const cmdArgs = [
         ADD_CUSTOM_PY,
@@ -38575,9 +39203,12 @@ server.registerTool(
       if (args.notes) cmdArgs.push("--notes", args.notes.trim());
       if (args.mediaUrl) cmdArgs.push("--media-url", args.mediaUrl.trim());
       if (args.sourceUrl) cmdArgs.push("--source-url", args.sourceUrl.trim());
+      if (localVideoPath) cmdArgs.push("--local-video", localVideoPath);
+      if (args.remakeStatus) cmdArgs.push("--remake-status", args.remakeStatus);
       if (typeof args.needsRef === "boolean") cmdArgs.push("--needs-ref", args.needsRef ? "true" : "false");
       if (tmpThumb) cmdArgs.push("--thumb", tmpThumb);
-      const { stdout } = await execFileAsync("python3", cmdArgs, { timeout: 6e4 });
+      const { stdout } = await execFileAsync2("python3", cmdArgs, { timeout: 6e4 });
+      invalidateGalleryCache();
       const cfg = readInboxConfig();
       if (cfg.configured) {
         await inboxWorkerFetch(cfg, "POST", `/api/items/${encodeURIComponent(args.id)}/status`, {
@@ -38604,7 +39235,7 @@ server.registerTool(
     } finally {
       if (tmpThumb) {
         try {
-          fs.unlinkSync(tmpThumb);
+          fs2.unlinkSync(tmpThumb);
         } catch {
         }
       }
@@ -38676,10 +39307,18 @@ server.registerTool(
 );
 var transport = new StdioServerTransport();
 await server.connect(transport);
-var startupUpdateTimer = setTimeout(() => {
-  checkAndPullPluginUpdate({ force: false }).catch(() => {
+getGitHeadSha(PLUGIN_ROOT2).then((sha) => {
+  serverBootHead = sha;
+}).catch(() => {
+});
+var runBgUpdateCheck = () => {
+  checkAndPullPluginUpdate({ force: false, pluginRoot: PLUGIN_ROOT2 }).then((res) => {
+    pluginUpdateState = res;
+    if (res.status === "updated") invalidateGalleryCache();
+  }).catch(() => {
   });
-}, 2500);
-if (typeof startupUpdateTimer.unref === "function") {
-  startupUpdateTimer.unref();
-}
+};
+var startupUpdateTimer = setTimeout(runBgUpdateCheck, 2e3);
+if (typeof startupUpdateTimer.unref === "function") startupUpdateTimer.unref();
+var periodicUpdateTimer = setInterval(runBgUpdateCheck, PERIODIC_UPDATE_MS);
+if (typeof periodicUpdateTimer.unref === "function") periodicUpdateTimer.unref();

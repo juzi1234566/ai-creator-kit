@@ -2,7 +2,7 @@
   "name": "ai-creator-kit",
   "displayName": "AI 创作套件",
   "version": "2.1.0",
-  "description": "自媒体四合一全链路创作与发布插件（自带左侧栏与对话侧边栏可视化工作台，自适应浅/深主题 + 本机 SSD 视频缓存加速）：整合灵感画廊（Muse 126 条 + 自建灵感）、写实人像 1.0/2.0 拼词器、MJ V9 速查与多平台封面裁切/辅助发布。",
+  "description": "自媒体四合一创作统一总入口与发布插件（v2.1.0 软件级双通道自动更新 + Apple/ChatGPT 极简圆润单色重构 + 100× 内存缓存加速 + ⌘K 全局检索 + 零闪烁 Quick-Look 详情窗）：整合灵感画廊/爆款复刻、收集箱、写实人像 1.0/2.0 拼词器、MJ V9 速查与多平台封面裁切/辅助发布。",
   "author": "黄熙元",
   "homepage": "https://juzi1234566.github.io/ai-prompt-gallery/",
   "repository": "https://github.com/juzi1234566/ai-creator-kit",

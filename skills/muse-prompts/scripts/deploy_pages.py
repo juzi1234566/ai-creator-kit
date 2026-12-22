@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -16,7 +17,23 @@ THUMBS_DIR = RES_DIR / "thumbs"
 GALLERY_HTML = RES_DIR / "gallery.html"
 SYNC_SCRIPT = Path(__file__).resolve().parent / "sync_repo.py"
 
-DEFAULT_REPO_DIR = os.environ.get("AI_GALLERY_REPO_DIR", "").strip()
+def resolve_default_repo_dir() -> str:
+    env_dir = os.environ.get("AI_GALLERY_REPO_DIR", "").strip()
+    if env_dir:
+        return env_dir
+    cfg_path = Path.home() / ".config" / "ai-creator-kit" / "pages.json"
+    if cfg_path.exists():
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            repo_dir = str(data.get("repoDir") or "").strip()
+            if repo_dir:
+                return repo_dir
+        except Exception:
+            pass
+    return ""
+
+
+DEFAULT_REPO_DIR = resolve_default_repo_dir()
 SITE_URL = "https://juzi1234566.github.io/ai-prompt-gallery/"
 
 LICENSE_TEXT = """MIT License
@@ -128,8 +145,8 @@ def main() -> None:
 
     if not args.repo_dir:
         raise SystemExit(
-            "Missing target Pages repo directory. Pass --repo-dir <your-pages-repo> "
-            "or set environment variable AI_GALLERY_REPO_DIR. "
+            "Missing target Pages repo directory. Pass --repo-dir <your-pages-repo>, "
+            "set environment variable AI_GALLERY_REPO_DIR, or configure ~/.config/ai-creator-kit/pages.json. "
             "To rebuild the local gallery only, run sync_repo.py --rebuild-only."
         )
     repo_dir = Path(args.repo_dir).expanduser().resolve()

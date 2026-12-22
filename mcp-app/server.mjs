@@ -10,6 +10,13 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import {
+  ORIGIN_REPO_URL,
+  checkAndPullPluginUpdate,
+  checkBundleChangedBetween,
+  getGitHeadSha,
+  readLastUpdateCheck,
+} from "../scripts/auto_update.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -23,6 +30,12 @@ const MUSE_SKILL_DIR = path.join(PLUGIN_ROOT, "skills", "muse-prompts");
 const REALISM_SKILL_DIR = path.join(PLUGIN_ROOT, "skills", "realistic-portrait-craft");
 const MJ_SKILL_DIR = path.join(PLUGIN_ROOT, "skills", "midjourney-v9");
 const PUBLISH_SKILL_DIR = path.join(PLUGIN_ROOT, "skills", "multi-platform-publish");
+const BUILTIN_SKILL_IDS = new Set([
+  "muse-prompts",
+  "realistic-portrait-craft",
+  "midjourney-v9",
+  "multi-platform-publish",
+]);
 
 const PUBLISH_SPECS = [
   {
@@ -71,7 +84,7 @@ const PUBLISH_SPECS = [
     safeZone: "底部 30% 严禁放字（自动叠白色标题）",
     coverTip: "母图 → 实测分镜对比，主体居中兼顾 1:1 转发卡",
     copyTip: "标题 20–28 字大白话结论；必配 35–55 字转发摘要",
-    channel: "微信公众号后台编辑器（封面 + 1:1 转发方图）",
+    channel: "微信公众号后台编辑器（手动上传头图与 1:1 转发方图）",
   },
 ];
 
@@ -81,184 +94,149 @@ const THUMBS_DIR = path.join(MUSE_SKILL_DIR, "resources", "thumbs");
 const ADD_CUSTOM_PY = path.join(MUSE_SKILL_DIR, "scripts", "add_custom.py");
 const SYNC_PY = path.join(MUSE_SKILL_DIR, "scripts", "sync_repo.py");
 const DEPLOY_PY = path.join(MUSE_SKILL_DIR, "scripts", "deploy_pages.py");
+const PAGES_CONFIG_PATH = path.join(os.homedir(), ".config", "ai-creator-kit", "pages.json");
+const PERIODIC_UPDATE_MS = 30 * 60 * 1000;
 
-const SITE_URL = "https://juzi1234566.github.io/ai-prompt-gallery/";
-const APP_URI = "ui://ai-creator-kit/studio.html";
-const APP_MIME = "text/html;profile=mcp-app";
-const CACHE_DIR = path.join(os.homedir(), ".cache", "ai-creator-kit", "videos");
-const UPDATE_CACHE_FILE = path.join(os.homedir(), ".cache", "ai-creator-kit", "last-update-check.json");
-const AUTO_UPDATE_INTERVAL_MS = 15 * 60 * 1000; // 15 min throttle
-const ORIGIN_REPO_RE = /github\.com[:/]juzi1234566\/ai-creator-kit(?:\.git)?$/i;
-const MAX_CACHE_BYTES = 1.5 * 1024 * 1024 * 1024; // 1.5 GB LRU cap
-const MAX_BG_PREFETCH_BYTES = 35 * 1024 * 1024; // skip >35MB files in bg queue
-const MEDIA_TOKEN = crypto.randomBytes(12).toString("hex");
-fs.mkdirSync(CACHE_DIR, { recursive: true });
-
+let serverBootHead = "";
 let pluginUpdateState = {
   ok: true,
   status: "idle",
-  summary: "已通过 git clone 安装时，启动会自动检查 GitHub 更新（每 15 分钟最多一次）",
+  version: "",
+  summary: "已通过 git clone 安装时，开新对话或打开工作台会自动检查 GitHub 更新",
   checkedAt: null,
   needsRestart: false,
   changedFiles: [],
 };
 
-async function isInstalledGitPlugin() {
-  if (!fs.existsSync(path.join(PLUGIN_ROOT, ".git"))) return false;
-  const normalizedRoot = PLUGIN_ROOT.split(path.sep).join("/");
-  if (!normalizedRoot.includes("/.gemini/config/plugins/") && !normalizedRoot.includes("/.agents/plugins/")) {
-    return false;
-  }
+function resolvePagesRepoDir() {
+  const envDir = (process.env.AI_GALLERY_REPO_DIR || "").trim();
+  if (envDir) return envDir;
   try {
-    const { stdout } = await execFileAsync("git", ["remote", "get-url", "origin"], {
-      cwd: PLUGIN_ROOT,
-      timeout: 5000,
-    });
-    return ORIGIN_REPO_RE.test(stdout.trim());
-  } catch {
-    return false;
-  }
-}
-
-function readLastUpdateCheck() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(UPDATE_CACHE_FILE, "utf-8"));
-    return typeof raw?.ts === "number" ? raw : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeLastUpdateCheck(payload) {
-  try {
-    fs.mkdirSync(path.dirname(UPDATE_CACHE_FILE), { recursive: true });
-    fs.writeFileSync(UPDATE_CACHE_FILE, JSON.stringify({ ...payload, ts: Date.now() }, null, 2), "utf-8");
+    const raw = JSON.parse(fs.readFileSync(PAGES_CONFIG_PATH, "utf-8"));
+    const cfgDir = String(raw?.repoDir || "").trim();
+    if (cfgDir) return cfgDir;
   } catch {}
+  return "";
 }
 
-async function checkAndPullPluginUpdate({ force = false } = {}) {
-  const checkedAt = new Date().toISOString();
-  if (process.env.AI_CREATOR_KIT_NO_AUTO_UPDATE === "1" && !force) {
-    pluginUpdateState = {
-      ok: true,
-      status: "disabled",
-      summary: "已通过环境变量 AI_CREATOR_KIT_NO_AUTO_UPDATE=1 关闭自动更新",
-      checkedAt,
-      needsRestart: false,
-      changedFiles: [],
+function parseSkillFrontmatter(mdText, fallbackId) {
+  let name = fallbackId;
+  let description = "";
+  const m = String(mdText || "").match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (m) {
+    const lines = m[1].split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const nm = line.match(/^name:\s*(.+)$/);
+      if (nm) {
+        name = nm[1].trim().replace(/^["']|["']$/g, "");
+        continue;
+      }
+      const dm = line.match(/^description:\s*(.*)$/);
+      if (dm) {
+        const rest = dm[1].trim();
+        if (rest === ">" || rest === ">-" || rest === "|" || rest === "|-") {
+          const buf = [];
+          while (i + 1 < lines.length && /^[ \t]+/.test(lines[i + 1])) {
+            buf.push(lines[++i].trim());
+          }
+          description = buf.join(" ");
+        } else {
+          description = rest.replace(/^["']|["']$/g, "");
+        }
+      }
+    }
+  }
+  return { name: name || fallbackId, description };
+}
+
+function discoverExtraSkills() {
+  const skillsRoot = path.join(PLUGIN_ROOT, "skills");
+  const extras = [];
+  let hasWechatClip = false;
+  let entries = [];
+  try {
+    entries = fs.readdirSync(skillsRoot);
+  } catch {
+    return { extras, hasWechatClip };
+  }
+  for (const ent of entries.sort()) {
+    if (BUILTIN_SKILL_IDS.has(ent) || ent.startsWith(".")) continue;
+    const fullDir = path.join(skillsRoot, ent);
+    try {
+      const st = fs.statSync(fullDir);
+      if (!st.isDirectory()) continue;
+      const skillFile = path.join(fullDir, "SKILL.md");
+      if (!fs.existsSync(skillFile)) continue;
+      const realDir = fs.realpathSync(fullDir);
+      const realSkillFile = path.join(realDir, "SKILL.md");
+      const meta = parseSkillFrontmatter(fs.readFileSync(realSkillFile, "utf-8"), ent);
+      const hasClip = fs.existsSync(path.join(realDir, "scripts", "wechat_clip.py"));
+      if (hasClip) hasWechatClip = true;
+      extras.push({
+        id: ent,
+        layer: hasClip ? "④ 写作层" : "扩展层",
+        name: `${meta.name}（${ent}）`,
+        summary: meta.description || "本地已挂载扩展创作技能。",
+        skillPath: realSkillFile,
+      });
+    } catch {}
+  }
+  return { extras, hasWechatClip };
+}
+
+async function resolveEffectiveUpdateState() {
+  const pluginJson = readJsonSafe(path.join(PLUGIN_ROOT, "plugin.json"), {});
+  const currentVersion = String(pluginJson.version || "2.1.0");
+  const disk = readLastUpdateCheck();
+  const memTs = pluginUpdateState.checkedAt ? Date.parse(pluginUpdateState.checkedAt) || 0 : 0;
+  let base = pluginUpdateState;
+  if (disk && (!memTs || disk.ts >= memTs)) {
+    base = {
+      ok: disk.status !== "error",
+      status: disk.status || "idle",
+      version: disk.version || currentVersion,
+      from: disk.from || "",
+      to: disk.to || "",
+      summary: disk.summary || pluginUpdateState.summary,
+      checkedAt: new Date(disk.ts).toISOString(),
+      needsRestart: Boolean(disk.needsRestart),
+      changedFiles: Array.isArray(disk.changedFiles) ? disk.changedFiles : [],
     };
-    return pluginUpdateState;
+  } else {
+    base = { ...base, version: base.version || currentVersion };
   }
 
-  const eligible = await isInstalledGitPlugin();
-  if (!eligible) {
-    pluginUpdateState = {
-      ok: true,
-      status: "not_git",
-      summary: "当前非 git clone 安装，无法自动拉取（可用 git clone 安装以开启自动更新）",
-      checkedAt,
-      needsRestart: false,
-      changedFiles: [],
-    };
-    return pluginUpdateState;
-  }
-
-  if (!force) {
-    const last = readLastUpdateCheck();
-    if (last && Date.now() - last.ts < AUTO_UPDATE_INTERVAL_MS) {
-      if (last.summary && pluginUpdateState.status === "idle") {
-        pluginUpdateState = {
-          ok: true,
-          status: last.status || "throttled",
-          summary: last.summary,
-          checkedAt: new Date(last.ts).toISOString(),
-          needsRestart: Boolean(last.needsRestart),
-          changedFiles: Array.isArray(last.changedFiles) ? last.changedFiles : [],
+  if (serverBootHead) {
+    const currentHead = await getGitHeadSha(PLUGIN_ROOT);
+    if (currentHead && currentHead === serverBootHead) {
+      base = { ...base, needsRestart: false };
+    } else if (currentHead && currentHead !== serverBootHead) {
+      const bundleChanged = await checkBundleChangedBetween(serverBootHead, currentHead, PLUGIN_ROOT);
+      if (bundleChanged) {
+        base = {
+          ...base,
+          status: "updated",
+          version: currentVersion,
+          needsRestart: true,
+          summary: `已自动更新到 v${currentVersion}，重启 Antigravity 即可启用最新工作台后端`,
         };
       }
-      return { ...pluginUpdateState, throttled: true };
     }
   }
-
-  try {
-    const stRes = await execFileAsync("git", ["status", "--porcelain"], {
-      cwd: PLUGIN_ROOT,
-      timeout: 8000,
-    });
-    if (stRes.stdout.trim()) {
-      pluginUpdateState = {
-        ok: true,
-        status: "dirty",
-        summary: "检测到本地有未提交改动（如自建灵感），已跳过自动拉取以免覆盖",
-        checkedAt,
-        needsRestart: false,
-        changedFiles: [],
-      };
-      return pluginUpdateState;
-    }
-
-    await execFileAsync("git", ["fetch", "--quiet", "origin", "main"], {
-      cwd: PLUGIN_ROOT,
-      timeout: 12000,
-    });
-    const headRes = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: PLUGIN_ROOT, timeout: 5000 });
-    const remoteRes = await execFileAsync("git", ["rev-parse", "origin/main"], { cwd: PLUGIN_ROOT, timeout: 5000 });
-    const fromSha = headRes.stdout.trim();
-    const toSha = remoteRes.stdout.trim();
-
-    if (fromSha === toSha) {
-      pluginUpdateState = {
-        ok: true,
-        status: "up_to_date",
-        summary: "已是最新版本（自动拉取已开启）",
-        checkedAt,
-        from: fromSha.slice(0, 7),
-        to: toSha.slice(0, 7),
-        needsRestart: false,
-        changedFiles: [],
-      };
-      writeLastUpdateCheck(pluginUpdateState);
-      return pluginUpdateState;
-    }
-
-    const diffRes = await execFileAsync("git", ["diff", "--name-only", `${fromSha}..${toSha}`], {
-      cwd: PLUGIN_ROOT,
-      timeout: 8000,
-    });
-    const changedFiles = diffRes.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-
-    await execFileAsync("git", ["pull", "--ff-only", "origin", "main"], {
-      cwd: PLUGIN_ROOT,
-      timeout: 15000,
-    });
-
-    const needsRestart = changedFiles.some((f) => f.includes("server.bundle.mjs"));
-    pluginUpdateState = {
-      ok: true,
-      status: "updated",
-      from: fromSha.slice(0, 7),
-      to: toSha.slice(0, 7),
-      changedFiles,
-      needsRestart,
-      checkedAt,
-      summary: needsRestart
-        ? `已拉取最新版本（${fromSha.slice(0, 7)} → ${toSha.slice(0, 7)}，重启 Antigravity 后工作台后端生效，词库/Skill 已立即生效）`
-        : `已自动拉取最新版本并立即生效（${fromSha.slice(0, 7)} → ${toSha.slice(0, 7)}，更新 ${changedFiles.length} 个文件）`,
-    };
-    writeLastUpdateCheck(pluginUpdateState);
-    return pluginUpdateState;
-  } catch (err) {
-    pluginUpdateState = {
-      ok: false,
-      status: "error",
-      summary: `检查更新失败：${(err.stderr || err.message || "网络或 Git 异常").trim().slice(0, 140)}`,
-      checkedAt,
-      needsRestart: false,
-      changedFiles: [],
-    };
-    return pluginUpdateState;
-  }
+  return base;
 }
+
+const SITE_URL = "https://juzi1234566.github.io/ai-prompt-gallery/";
+const APP_URI = "ui://ai-creator-kit/studio.html";
+const APP_MIME = "text/html;profile=mcp-app";
+const CACHE_DIR = path.join(os.homedir(), ".cache", "ai-creator-kit", "videos");
+const REMAKE_DIR = path.join(os.homedir(), ".cache", "ai-creator-kit", "remake_refs");
+const MAX_CACHE_BYTES = 1.5 * 1024 * 1024 * 1024; // 1.5 GB LRU cap
+const MAX_BG_PREFETCH_BYTES = 35 * 1024 * 1024; // skip >35MB files in bg queue
+const MEDIA_TOKEN = crypto.randomBytes(12).toString("hex");
+fs.mkdirSync(CACHE_DIR, { recursive: true });
+fs.mkdirSync(REMAKE_DIR, { recursive: true });
 
 let MEDIA_ORIGIN = "http://127.0.0.1:0";
 const APP_META = {
@@ -281,7 +259,71 @@ const MIME_BY_EXT = {
   ".jpeg": "image/jpeg",
   ".png": "image/png",
   ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
 };
+
+function findLocalRemakeVideo(raw) {
+  const fname = raw?.localVideo ? path.basename(String(raw.localVideo).trim()) : "";
+  if (!fname) return "";
+  const full = path.join(REMAKE_DIR, fname);
+  try {
+    if (fs.existsSync(full) && fs.statSync(full).isFile() && fs.statSync(full).size > 0) {
+      return full;
+    }
+  } catch {}
+  return "";
+}
+
+async function downloadDouyinVideoToLocal(sourceUrl, slug) {
+  if (!sourceUrl || !/douyin\.com|iesdouyin\.com/i.test(sourceUrl)) return "";
+  try {
+    let resolved = sourceUrl;
+    if (/v\.douyin\.com/i.test(sourceUrl)) {
+      const r0 = await fetch(sourceUrl, {
+        redirect: "follow",
+        headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" },
+        signal: AbortSignal.timeout(10000),
+      });
+      resolved = r0.url || sourceUrl;
+    }
+    const idMatch = resolved.match(/video\/(\d+)/);
+    if (!idMatch) return "";
+    const shareUrl = `https://www.iesdouyin.com/share/video/${idMatch[1]}/`;
+    const r = await fetch(shareUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) return "";
+    const html = await r.text();
+    const rm = html.match(/window\._ROUTER_DATA\s*=\s*(\{.*?\})<\/script>/);
+    if (!rm) return "";
+    let routerStr = rm[1];
+    try { routerStr = JSON.stringify(JSON.parse(rm[1])); } catch {}
+    const vids = routerStr.match(/https?:\/\/[^"\\]*playwm[^"\\]*/g) || [];
+    if (!vids.length) return "";
+    const wmUrl = vids[0];
+    const noWmUrl = wmUrl.replace("/playwm/", "/play/");
+    for (const candidate of [noWmUrl, wmUrl]) {
+      try {
+        const vr = await fetch(candidate, {
+          redirect: "follow",
+          headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" },
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!vr.ok) continue;
+        const ct = (vr.headers.get("content-type") || "").toLowerCase();
+        if (!ct.includes("video") && !ct.includes("octet-stream")) continue;
+        const ab = await vr.arrayBuffer();
+        if (ab.byteLength > 100 * 1024 && ab.byteLength < 150 * 1024 * 1024) {
+          const out = path.join(REMAKE_DIR, `${slug}.mp4`);
+          fs.writeFileSync(out, Buffer.from(ab));
+          return out;
+        }
+      } catch {}
+    }
+  } catch {}
+  return "";
+}
 
 function cacheFilePath(slug, remoteUrl) {
   const safeSlug = String(slug || "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
@@ -289,12 +331,143 @@ function cacheFilePath(slug, remoteUrl) {
   return path.join(CACHE_DIR, `${safeSlug}_${hash}.mp4`);
 }
 
+const HTML_CACHE = { sig: "", html: "" };
+const LIB_CACHE = {
+  museSig: "",
+  customSig: "",
+  museData: null,
+  customData: null,
+  topicMeta: new Map(),
+  bySlug: new Map(),
+  galleryIndex: null,
+  galleryCacheVer: -1,
+};
+const THUMB_DIM_CACHE = new Map();
+const THUMB_BUF_CACHE = new Map();
+const THUMB_BUF_MAX_ITEMS = 512;
+const THUMB_BUF_MAX_BYTES = 32 * 1024 * 1024;
+let thumbBufBytes = 0;
+
+const INBOX_THUMB_CACHE = new Map();
+const INBOX_THUMB_MAX_ITEMS = 100;
+const INBOX_THUMB_MAX_BYTES = 20 * 1024 * 1024;
+let inboxThumbBytes = 0;
+
+const CACHED_VIDEO_SET = new Set();
+let CACHE_VER = 0;
+
+function getFileSig(filePath) {
+  try {
+    const st = fs.statSync(filePath);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return "missing";
+  }
+}
+
+function initCachedVideoSet() {
+  CACHED_VIDEO_SET.clear();
+  try {
+    for (const f of fs.readdirSync(CACHE_DIR)) {
+      if (f.endsWith(".mp4") || f.endsWith(".mov")) CACHED_VIDEO_SET.add(f);
+    }
+  } catch {}
+}
+initCachedVideoSet();
+
+function invalidateGalleryCache() {
+  LIB_CACHE.galleryIndex = null;
+  LIB_CACHE.galleryCacheVer = -1;
+}
+
+function cacheLruSet(map, key, val, sizeBytes, maxItems, maxBytes, counter) {
+  if (map.has(key)) {
+    const prev = map.get(key);
+    counter.bytes -= prev.size || 0;
+    map.delete(key);
+  }
+  map.set(key, { ...val, size: sizeBytes });
+  counter.bytes += sizeBytes;
+  while (map.size > maxItems || counter.bytes > maxBytes) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = map.get(oldestKey);
+    counter.bytes -= oldest?.size || 0;
+    map.delete(oldestKey);
+  }
+}
+
+function getThumbCached(filePath, contentType) {
+  let st;
+  try {
+    st = fs.statSync(filePath);
+  } catch {
+    return null;
+  }
+  const mtimeMs = Math.floor(st.mtimeMs);
+  const sig = `${mtimeMs}:${st.size}`;
+  const etag = `"${crypto.createHash("sha1").update(`${filePath}:${sig}`).digest("hex").slice(0, 16)}"`;
+  const hit = THUMB_BUF_CACHE.get(filePath);
+  if (hit && hit.sig === sig) {
+    // Refresh LRU order
+    THUMB_BUF_CACHE.delete(filePath);
+    THUMB_BUF_CACHE.set(filePath, hit);
+    return hit;
+  }
+  try {
+    const buf = fs.readFileSync(filePath);
+    const entry = { sig, etag, buf, contentType, mtimeMs };
+    const counter = { bytes: thumbBufBytes };
+    cacheLruSet(THUMB_BUF_CACHE, filePath, entry, buf.byteLength, THUMB_BUF_MAX_ITEMS, THUMB_BUF_MAX_BYTES, counter);
+    thumbBufBytes = counter.bytes;
+    return entry;
+  } catch {
+    return null;
+  }
+}
+
+function readImageSizeFast(filePath) {
+  let st;
+  try {
+    st = fs.statSync(filePath);
+  } catch {
+    return null;
+  }
+  const sig = `${st.mtimeMs}:${st.size}`;
+  const hit = THUMB_DIM_CACHE.get(filePath);
+  if (hit && hit.sig === sig) return hit.sz;
+
+  let sz = null;
+  let fd = -1;
+  try {
+    fd = fs.openSync(filePath, "r");
+    const len1 = Math.min(4096, st.size);
+    const buf1 = Buffer.allocUnsafe(len1);
+    const read1 = fs.readSync(fd, buf1, 0, len1, 0);
+    sz = getImageSize(buf1.subarray(0, read1));
+    if (!sz && st.size > 4096) {
+      const len2 = Math.min(65536, st.size);
+      const buf2 = Buffer.allocUnsafe(len2);
+      const read2 = fs.readSync(fd, buf2, 0, len2, 0);
+      sz = getImageSize(buf2.subarray(0, read2));
+    }
+  } catch {
+    sz = null;
+  } finally {
+    if (fd >= 0) {
+      try { fs.closeSync(fd); } catch {}
+    }
+  }
+  THUMB_DIM_CACHE.set(filePath, { sig, sz, mtimeMs: Math.floor(st.mtimeMs) });
+  return sz;
+}
+
 function getCacheStats() {
   let cachedCount = 0;
   let totalBytes = 0;
   try {
     for (const f of fs.readdirSync(CACHE_DIR)) {
-      if (!f.endsWith(".mp4")) continue;
+      if (!f.endsWith(".mp4") && !f.endsWith(".mov")) continue;
       const st = fs.statSync(path.join(CACHE_DIR, f));
       if (st.isFile() && st.size > 0) {
         cachedCount += 1;
@@ -317,33 +490,38 @@ function enforceCacheLru() {
     const entries = [];
     let total = 0;
     for (const f of fs.readdirSync(CACHE_DIR)) {
-      if (!f.endsWith(".mp4")) continue;
+      if (!f.endsWith(".mp4") && !f.endsWith(".mov")) continue;
       const full = path.join(CACHE_DIR, f);
       const st = fs.statSync(full);
       if (st.isFile()) {
-        entries.push({ full, size: st.size, mtimeMs: st.mtimeMs });
+        entries.push({ f, full, size: st.size, mtimeMs: st.mtimeMs });
         total += st.size;
       }
     }
     if (total <= MAX_CACHE_BYTES) return;
     entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
+    let evicted = false;
     for (const e of entries) {
       if (total <= MAX_CACHE_BYTES * 0.9) break;
       try {
         fs.unlinkSync(e.full);
+        CACHED_VIDEO_SET.delete(e.f);
         total -= e.size;
+        evicted = true;
       } catch {}
+    }
+    if (evicted) {
+      CACHE_VER += 1;
+      invalidateGalleryCache();
     }
   } catch {}
 }
 
 function findRawBySlug(slug) {
-  const { museData, customData } = loadLibrary();
-  const c = (customData.prompts || []).find((x) => x.slug === slug);
-  if (c) return { raw: c, isCustom: true };
-  const m = (museData.prompts || []).find((x) => x.slug === slug);
-  if (m) return { raw: m, isCustom: false };
-  return null;
+  const { bySlug } = loadLibrary();
+  const hit = bySlug.get(slug);
+  if (!hit) return null;
+  return { raw: hit.raw, isCustom: hit.source === "custom", source: hit.source };
 }
 
 function parseRangeHeader(rangeHeader, totalSize) {
@@ -386,7 +564,7 @@ let prefetchTimer = null;
 function enqueuePrefetch(slug, remoteUrl, maxBytes = MAX_BG_PREFETCH_BYTES) {
   if (!/^https?:\/\//i.test(remoteUrl || "")) return false;
   const dest = cacheFilePath(slug, remoteUrl);
-  if (fs.existsSync(dest)) return false;
+  if (CACHED_VIDEO_SET.has(path.basename(dest))) return false;
   if (activePrefetchSlug === slug) return false;
   if (prefetchQueue.some((q) => q.slug === slug)) return false;
   prefetchQueue.push({ slug, remoteUrl, maxBytes });
@@ -452,6 +630,9 @@ async function pumpPrefetchQueue() {
     ws = null;
     if (!abortedForFg && written === contentLen) {
       fs.renameSync(partPath, dest);
+      CACHED_VIDEO_SET.add(path.basename(dest));
+      CACHE_VER += 1;
+      invalidateGalleryCache();
       enforceCacheLru();
     } else {
       try { fs.unlinkSync(partPath); } catch {}
@@ -465,11 +646,12 @@ async function pumpPrefetchQueue() {
   }
 }
 
-function serveCachedFile(req, res, filePath, contentType) {
+function serveCachedFile(req, res, filePath, contentType, opts = { touchMtime: true }) {
   const st = fs.statSync(filePath);
   const total = st.size;
-  // Touch mtime for LRU
-  try { const now = new Date(); fs.utimesSync(filePath, now, now); } catch {}
+  if (opts?.touchMtime) {
+    try { const now = new Date(); fs.utimesSync(filePath, now, now); } catch {}
+  }
   const range = parseRangeHeader(req.headers.range, total);
   if (range) {
     const { start, end } = range;
@@ -498,11 +680,14 @@ function serveCachedFile(req, res, filePath, contentType) {
 
 async function handleVideoProxy(req, res, slug, remoteUrl) {
   const dest = cacheFilePath(slug, remoteUrl);
-  if (fs.existsSync(dest)) {
+  if (CACHED_VIDEO_SET.has(path.basename(dest)) || fs.existsSync(dest)) {
     try {
-      serveCachedFile(req, res, dest, "video/mp4");
+      CACHED_VIDEO_SET.add(path.basename(dest));
+      serveCachedFile(req, res, dest, "video/mp4", { touchMtime: true });
       return;
-    } catch {}
+    } catch {
+      CACHED_VIDEO_SET.delete(path.basename(dest));
+    }
   }
 
   const ac = new AbortController();
@@ -584,6 +769,9 @@ async function handleVideoProxy(req, res, slug, remoteUrl) {
       if (!failed && expectedTotal > 0 && written === expectedTotal && !ac.signal.aborted) {
         try {
           fs.renameSync(partPath, dest);
+          CACHED_VIDEO_SET.add(path.basename(dest));
+          CACHE_VER += 1;
+          invalidateGalleryCache();
           enforceCacheLru();
         } catch {
           try { fs.unlinkSync(partPath); } catch {}
@@ -651,10 +839,37 @@ const mediaServer = http.createServer(async (req, res) => {
         return;
       }
       const ext = path.extname(thumbPath).toLowerCase();
-      serveCachedFile(req, res, thumbPath, MIME_BY_EXT[ext] || "image/webp");
+      const entry = getThumbCached(thumbPath, MIME_BY_EXT[ext] || "image/webp");
+      if (!entry) {
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        res.end("Thumb read error");
+        return;
+      }
+      const headers = {
+        ...commonMediaHeaders,
+        "Content-Type": entry.contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+        ETag: entry.etag,
+        "X-Cache": "L1-HIT",
+      };
+      if (req.headers["if-none-match"] === entry.etag) {
+        res.writeHead(304, headers);
+        res.end();
+        return;
+      }
+      headers["Content-Length"] = String(entry.buf.byteLength);
+      res.writeHead(200, headers);
+      if (req.method === "HEAD") { res.end(); return; }
+      res.end(entry.buf);
       return;
     }
     if (kind === "video") {
+      const localVid = findLocalRemakeVideo(raw);
+      if (localVid) {
+        const ext = path.extname(localVid).toLowerCase();
+        serveCachedFile(req, res, localVid, MIME_BY_EXT[ext] || "video/mp4", { touchMtime: false });
+        return;
+      }
       const remoteUrl = String(raw.resultUrl || "").trim();
       if (!/^https?:\/\//i.test(remoteUrl)) {
         res.writeHead(404, { "Content-Type": "text/plain" });
@@ -707,6 +922,7 @@ const TOPIC_ZH = {
   untagged_other: "其他精选",
   "custom-video": "自建·视频灵感",
   "custom-image": "自建·图片风格",
+  "custom-remake": "自建·爆款复刻",
   "custom-craft": "自建·创作方法",
 };
 
@@ -897,9 +1113,21 @@ function thumbToDataUri(filePath) {
 }
 
 function loadLibrary() {
+  const museSig = getFileSig(PROMPTS_JSON);
+  const customSig = getFileSig(CUSTOM_JSON);
+  if (
+    LIB_CACHE.museData &&
+    LIB_CACHE.customData &&
+    LIB_CACHE.museSig === museSig &&
+    LIB_CACHE.customSig === customSig
+  ) {
+    return LIB_CACHE;
+  }
+
   const museData = readJsonSafe(PROMPTS_JSON, { generatedAt: "", topics: [], prompts: [] });
   const customData = readJsonSafe(CUSTOM_JSON, { updatedAt: "", topics: [], prompts: [] });
   const topicMeta = new Map();
+  const bySlug = new Map();
 
   for (const t of customData.topics || []) {
     if (t?.slug) {
@@ -916,14 +1144,33 @@ function loadLibrary() {
       topicMeta.set(slug, { name, source: slug.startsWith("custom-") ? "custom" : "muse" });
     }
   }
-  return { museData, customData, topicMeta };
+
+  // Register custom first so custom entries take precedence on slug collision
+  for (const x of customData.prompts || []) {
+    if (x?.slug) bySlug.set(String(x.slug), { raw: x, source: "custom" });
+  }
+  for (const x of museData.prompts || []) {
+    if (x?.slug && !bySlug.has(String(x.slug))) {
+      bySlug.set(String(x.slug), { raw: x, source: "muse" });
+    }
+  }
+
+  LIB_CACHE.museSig = museSig;
+  LIB_CACHE.customSig = customSig;
+  LIB_CACHE.museData = museData;
+  LIB_CACHE.customData = customData;
+  LIB_CACHE.topicMeta = topicMeta;
+  LIB_CACHE.bySlug = bySlug;
+  LIB_CACHE.galleryIndex = null;
+  LIB_CACHE.galleryCacheVer = -1;
+  return LIB_CACHE;
 }
 
 function buildCompactItem(raw, source, topicMeta) {
   const isCustom = source === "custom";
   const slug = String(raw.slug || "");
   const kind = raw.kind || "video";
-  const defaultTopic = kind === "image" ? "custom-image" : kind === "guide" ? "custom-craft" : "custom-video";
+  const defaultTopic = kind === "image" ? "custom-image" : kind === "remake" ? "custom-remake" : kind === "guide" ? "custom-craft" : "custom-video";
   const tslug = raw.topicSlug || (isCustom ? defaultTopic : "untagged_other");
   if (!topicMeta.has(tslug)) {
     topicMeta.set(tslug, { name: TOPIC_ZH[tslug] || tslug, source });
@@ -935,26 +1182,29 @@ function buildCompactItem(raw, source, topicMeta) {
 
   const thumbPath = findThumbFile(slug, raw.localThumb, isCustom);
   let [w, h] = parseRatioFallback(raw.ratio);
+  let thumbVer = 0;
   if (thumbPath) {
-    try {
-      const sz = getImageSize(fs.readFileSync(thumbPath));
-      if (sz) [w, h] = sz;
-    } catch {}
+    const sz = readImageSizeFast(thumbPath);
+    if (sz) [w, h] = sz;
+    const dimHit = THUMB_DIM_CACHE.get(thumbPath);
+    thumbVer = dimHit?.mtimeMs || 0;
   }
 
   const remoteThumbUrl = raw.coverUrl || "";
   const thumbUrl = thumbPath
-    ? `${MEDIA_ORIGIN}/m/${MEDIA_TOKEN}/thumb/${encodeURIComponent(slug)}`
+    ? `${MEDIA_ORIGIN}/m/${MEDIA_TOKEN}/thumb/${encodeURIComponent(slug)}${thumbVer ? `?v=${thumbVer}` : ""}`
     : remoteThumbUrl;
 
   const remoteMediaUrl = String(raw.resultUrl || "").trim();
   const isHttpMedia = /^https?:\/\//i.test(remoteMediaUrl);
-  const mediaUrl = kind === "video" && isHttpMedia
+  const localVideoPath = findLocalRemakeVideo(raw);
+  const hasLocalVideo = Boolean(localVideoPath);
+  const isVideoPlayable = (kind === "video" || kind === "remake") && (hasLocalVideo || isHttpMedia);
+  const mediaUrl = isVideoPlayable
     ? `${MEDIA_ORIGIN}/m/${MEDIA_TOKEN}/video/${encodeURIComponent(slug)}`
     : remoteMediaUrl;
-  const cached = kind === "video" && isHttpMedia
-    ? fs.existsSync(cacheFilePath(slug, remoteMediaUrl))
-    : false;
+  const cached = hasLocalVideo || (kind === "video" && isHttpMedia && CACHED_VIDEO_SET.has(path.basename(cacheFilePath(slug, remoteMediaUrl))));
+  const remakeStatus = kind === "remake" ? (raw.remakeStatus || (pzh ? "done" : "todo")) : "";
 
   return {
     slug,
@@ -976,25 +1226,50 @@ function buildCompactItem(raw, source, topicMeta) {
     remoteThumbUrl,
     mediaUrl,
     remoteMediaUrl,
+    hasLocalVideo,
+    localVideoPath,
+    remakeStatus,
     cached,
     notes: String(raw.notes || "").trim(),
   };
 }
 
 function getGalleryIndex() {
-  const { museData, customData, topicMeta } = loadLibrary();
+  const lib = loadLibrary();
+  if (lib.galleryIndex && lib.galleryCacheVer === CACHE_VER) {
+    return { ...lib.galleryIndex, cacheStats: getCacheStats() };
+  }
+  const { museData, customData, topicMeta } = lib;
   const items = [];
-  for (const x of customData.prompts || []) {
-    if (x?.slug) items.push(buildCompactItem(x, "custom", topicMeta));
-  }
-  for (const x of museData.prompts || []) {
-    if (x?.slug) items.push(buildCompactItem(x, "muse", topicMeta));
-  }
+  const topicCounts = new Map();
+  let videos = 0;
+  let images = 0;
+  let remakes = 0;
+  let remakesTodo = 0;
+  let remakesDone = 0;
+  let guides = 0;
+
+  const pushItem = (raw, source) => {
+    if (!raw?.slug) return;
+    const it = buildCompactItem(raw, source, topicMeta);
+    items.push(it);
+    topicCounts.set(it.topic, (topicCounts.get(it.topic) || 0) + 1);
+    if (it.kind === "video") videos += 1;
+    else if (it.kind === "image") images += 1;
+    else if (it.kind === "remake") {
+      remakes += 1;
+      if (it.remakeStatus === "done") remakesDone += 1;
+      else remakesTodo += 1;
+    } else if (it.kind === "guide") guides += 1;
+  };
+
+  for (const x of customData.prompts || []) pushItem(x, "custom");
+  for (const x of museData.prompts || []) pushItem(x, "muse");
 
   const customTopics = [];
   const museTopics = [];
   for (const [slug, info] of topicMeta.entries()) {
-    const count = items.reduce((acc, it) => acc + (it.topic === slug ? 1 : 0), 0);
+    const count = topicCounts.get(slug) || 0;
     const entry = { slug, name: info.name, count, source: info.source };
     if (info.source === "custom") customTopics.push(entry);
     else if (count > 0) museTopics.push(entry);
@@ -1005,30 +1280,31 @@ function getGalleryIndex() {
   const customDate = String(customData.updatedAt || "");
   const updatedAt = museDate >= customDate ? museDate : customDate;
 
-  return {
+  const built = {
     updatedAt,
     siteUrl: SITE_URL,
     total: items.length,
     museCount: (museData.prompts || []).length,
     customCount: (customData.prompts || []).length,
-    videos: items.filter((i) => i.kind === "video").length,
-    images: items.filter((i) => i.kind === "image").length,
-    guides: items.filter((i) => i.kind === "guide").length,
-    cacheStats: getCacheStats(),
+    videos,
+    images,
+    remakes,
+    remakesTodo,
+    remakesDone,
+    guides,
     topics: [...customTopics, ...museTopics],
     items,
   };
+  lib.galleryIndex = built;
+  lib.galleryCacheVer = CACHE_VER;
+  return { ...built, cacheStats: getCacheStats() };
 }
 
 function getPromptDetail(slug) {
-  const { museData, customData, topicMeta } = loadLibrary();
-  let raw = (customData.prompts || []).find((x) => x.slug === slug);
-  let source = "custom";
-  if (!raw) {
-    raw = (museData.prompts || []).find((x) => x.slug === slug);
-    source = "muse";
-  }
-  if (!raw) return null;
+  const { bySlug, topicMeta } = loadLibrary();
+  const hit = bySlug.get(slug);
+  if (!hit) return null;
+  const { raw, source } = hit;
   const compact = buildCompactItem(raw, source, topicMeta);
   return {
     ...compact,
@@ -1040,54 +1316,63 @@ function getPromptDetail(slug) {
   };
 }
 
-function getStudioMeta() {
+function getStudioMeta(pluginUpdateOverride = null) {
   const pluginJson = readJsonSafe(path.join(PLUGIN_ROOT, "plugin.json"), {});
-  const museData = readJsonSafe(PROMPTS_JSON, { prompts: [] });
-  const customData = readJsonSafe(CUSTOM_JSON, { prompts: [] });
+  const { museData, customData } = loadLibrary();
   const museCount = (museData.prompts || []).length;
   const customCount = (customData.prompts || []).length;
+  const { extras, hasWechatClip } = discoverExtraSkills();
+  const publishLayer = extras.length > 0 ? "⑤ 发布层" : "④ 发布层";
+  const skills = [
+    {
+      id: "muse-prompts",
+      layer: "① 样片库",
+      name: "AI 灵感画廊（muse-prompts）",
+      summary: `Muse 精选 ${museCount} 条 + 自建灵感 ${customCount} 条，真实宽高比瀑布流、直连播片与短口令改写。`,
+      skillPath: path.join(MUSE_SKILL_DIR, "SKILL.md"),
+    },
+    {
+      id: "realistic-portrait-craft",
+      layer: "② 手艺层",
+      name: "写实人像 1.0+2.0（realistic-portrait-craft）",
+      summary: "去塑料感、基准锚点锁脸、24mm 手机大景深、环境光反色、统一 CMOS 噪点与 5 项废片诊断。",
+      skillPath: path.join(REALISM_SKILL_DIR, "SKILL.md"),
+    },
+    {
+      id: "midjourney-v9",
+      layer: "③ 工具层",
+      name: "Midjourney V9（midjourney-v9）",
+      summary: "顶部 5 槽位权力分配、提示词减法、局部编辑/换风/扩图/4K 与原生图生视频避坑。",
+      skillPath: path.join(MJ_SKILL_DIR, "SKILL.md"),
+    },
+    ...extras,
+    {
+      id: "multi-platform-publish",
+      layer: publishLayer,
+      name: "多平台包装与发布（multi-platform-publish）",
+      summary: "自动裁切 6 平台封面与安全区预览图、差异化标题简介标签、ChatCut 免费辅助上传（默认停在发布前）与复盘。",
+      skillPath: path.join(PUBLISH_SKILL_DIR, "SKILL.md"),
+    },
+  ];
+  const publishSpecs = PUBLISH_SPECS.map((sp) =>
+    sp.platform === "微信公众号" && hasWechatClip
+      ? { ...sp, channel: "已装写作技能的 wechat_clip.py（⌘V 一键带图）" }
+      : sp,
+  );
   return {
     pluginName: pluginJson.displayName || "AI 创作套件",
-    version: pluginJson.version || "1.4.0",
+    version: pluginJson.version || "2.1.0",
     siteUrl: SITE_URL,
+    repoUrl: ORIGIN_REPO_URL,
     museCount,
     customCount,
     totalCount: museCount + customCount,
     inboxConfigured: readInboxConfig().configured,
-    pluginUpdate: pluginUpdateState,
-    skills: [
-      {
-        id: "muse-prompts",
-        layer: "① 样片库",
-        name: "AI 灵感画廊（muse-prompts）",
-        summary: `Muse 精选 ${museCount} 条 + 自建灵感 ${customCount} 条，真实宽高比瀑布流、直连播片与短口令改写。`,
-        skillPath: path.join(MUSE_SKILL_DIR, "SKILL.md"),
-      },
-      {
-        id: "realistic-portrait-craft",
-        layer: "② 手艺层",
-        name: "写实人像 1.0+2.0（realistic-portrait-craft）",
-        summary: "去塑料感、基准锚点锁脸、24mm 手机大景深、环境光反色、统一 CMOS 噪点与 5 项废片诊断。",
-        skillPath: path.join(REALISM_SKILL_DIR, "SKILL.md"),
-      },
-      {
-        id: "midjourney-v9",
-        layer: "③ 工具层",
-        name: "Midjourney V9（midjourney-v9）",
-        summary: "顶部 5 槽位权力分配、提示词减法、局部编辑/换风/扩图/4K 与原生图生视频避坑。",
-        skillPath: path.join(MJ_SKILL_DIR, "SKILL.md"),
-      },
-      {
-        id: "multi-platform-publish",
-        layer: "④ 发布层",
-        name: "多平台包装与发布（multi-platform-publish）",
-        summary: "自动裁切 6 平台封面与安全区预览图、差异化标题简介标签、ChatCut 免费辅助上传（默认停在发布前）与复盘。",
-        skillPath: path.join(PUBLISH_SKILL_DIR, "SKILL.md"),
-      },
-    ],
+    pluginUpdate: pluginUpdateOverride || pluginUpdateState,
+    skills,
     realismScenes: REALISM_SCENES,
     realismPatches: REALISM_PATCHES,
-    publishSpecs: PUBLISH_SPECS,
+    publishSpecs,
   };
 }
 
@@ -1145,7 +1430,23 @@ async function handleInboxThumbProxy(req, res, targetUrlStr) {
   if (parsed.protocol !== "https:" || isBlockedThumbHost(parsed.hostname)) {
     res.writeHead(403); res.end("Forbidden URL"); return;
   }
-  const upstream = await fetch(parsed.toString(), {
+  const cacheKey = parsed.toString();
+  const cached = INBOX_THUMB_CACHE.get(cacheKey);
+  if (cached) {
+    INBOX_THUMB_CACHE.delete(cacheKey);
+    INBOX_THUMB_CACHE.set(cacheKey, cached);
+    res.writeHead(200, {
+      "Content-Type": cached.contentType,
+      "Content-Length": String(cached.buf.byteLength),
+      "Cache-Control": "public, max-age=86400",
+      "X-Cache": "L1-HIT",
+      ...commonMediaHeaders,
+    });
+    if (req.method === "HEAD") { res.end(); return; }
+    res.end(cached.buf);
+    return;
+  }
+  const upstream = await fetch(cacheKey, {
     headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0 Safari/537.36" },
     redirect: "follow",
     signal: AbortSignal.timeout(10000),
@@ -1165,12 +1466,21 @@ async function handleInboxThumbProxy(req, res, targetUrlStr) {
   if (ab.byteLength > 10 * 1024 * 1024) {
     res.writeHead(413); res.end("Image too large"); return;
   }
+  const buf = Buffer.from(ab);
+  if (buf.byteLength <= 4 * 1024 * 1024) {
+    const counter = { bytes: inboxThumbBytes };
+    cacheLruSet(INBOX_THUMB_CACHE, cacheKey, { buf, contentType: ct }, buf.byteLength, INBOX_THUMB_MAX_ITEMS, INBOX_THUMB_MAX_BYTES, counter);
+    inboxThumbBytes = counter.bytes;
+  }
   res.writeHead(200, {
     "Content-Type": ct,
-    "Cache-Control": "private, max-age=3600",
+    "Content-Length": String(buf.byteLength),
+    "Cache-Control": "public, max-age=86400",
+    "X-Cache": "MISS",
     ...commonMediaHeaders,
   });
-  res.end(Buffer.from(ab));
+  if (req.method === "HEAD") { res.end(); return; }
+  res.end(buf);
 }
 
 function readLocalInbox() {
@@ -1351,7 +1661,7 @@ async function getInboxState(statusFilter = "unread", limit = 60) {
 
 const server = new McpServer({
   name: "ai-creator-kit-studio",
-  version: "1.4.0",
+  version: "2.0.0",
 });
 
 server.registerResource(
@@ -1359,18 +1669,22 @@ server.registerResource(
   APP_URI,
   {
     title: "AI 创作套件工作台",
-    description: "自适应浅/深双主题的 AI 灵感画廊、写实拼词器、MJ V9 速查与自建灵感管理界面",
+    description: "Apple / ChatGPT 风格自适应浅/深双主题 AI 创作工作台",
     mimeType: APP_MIME,
     _meta: APP_META,
   },
   async () => {
-    const html = fs.readFileSync(HTML_PATH, "utf-8");
+    const sig = getFileSig(HTML_PATH);
+    if (HTML_CACHE.sig !== sig || !HTML_CACHE.html) {
+      HTML_CACHE.html = fs.readFileSync(HTML_PATH, "utf-8");
+      HTML_CACHE.sig = sig;
+    }
     return {
       contents: [
         {
           uri: APP_URI,
           mimeType: APP_MIME,
-          text: html,
+          text: HTML_CACHE.html,
           _meta: APP_META,
         },
       ],
@@ -1382,9 +1696,9 @@ server.registerTool(
   "open_creator_studio",
   {
     title: "AI 创作套件",
-    description: "打开「AI 创作套件」可视化工作台（灵感画廊直播视频、写实人像拼词器、MJ V9 槽位速查、自建灵感录入与一键发布）。",
+    description: "打开「AI 创作套件」可视化工作台（灵感画廊直播视频、收集箱、创作工坊、自建录入与一键发布）。",
     inputSchema: {
-      tab: z.enum(["gallery", "inbox", "realism", "mj", "publish", "manage"]).optional().describe("初始标签页"),
+      tab: z.enum(["gallery", "inbox", "craft", "realism", "mj", "publish", "manage"]).optional().describe("初始标签页（兼容旧版 realism/mj/publish）"),
       query: z.string().optional().describe("初始搜索词"),
       slug: z.string().optional().describe("打开后直接预览的灵感 slug"),
     },
@@ -1392,15 +1706,14 @@ server.registerTool(
       ui: { resourceUri: APP_URI },
       "com.google.antigravity/ui": {
         entrypoints: [
-          { type: "aux_pane", title: "AI 创作套件" },
+          { type: "aux_pane", title: "AI 创作套件", hideFloatingComposer: true },
           { type: "global", title: "AI 创作套件" },
         ],
       },
     },
   },
   async (args = {}) => {
-    const museData = readJsonSafe(PROMPTS_JSON, { prompts: [] });
-    const customData = readJsonSafe(CUSTOM_JSON, { prompts: [] });
+    const { museData, customData } = loadLibrary();
     const museCount = (museData.prompts || []).length;
     const customCount = (customData.prompts || []).length;
     const payload = {
@@ -1475,7 +1788,8 @@ server.registerTool(
     _meta: { ui: { visibility: ["app"] } },
   },
   async () => {
-    const meta = getStudioMeta();
+    const updateState = await resolveEffectiveUpdateState();
+    const meta = getStudioMeta(updateState);
     return {
       content: [{ type: "text", text: `${meta.pluginName} v${meta.version}` }],
       structuredContent: meta,
@@ -1491,7 +1805,7 @@ server.registerTool(
     inputSchema: {
       slug: z.string().regex(/^[a-zA-Z0-9_-]+$/),
       title: z.string().min(1),
-      kind: z.enum(["video", "image", "guide"]),
+      kind: z.enum(["video", "image", "remake", "guide"]),
       ratio: z.string().optional(),
       model: z.string().optional(),
       tags: z.string().optional(),
@@ -1499,6 +1813,8 @@ server.registerTool(
       notes: z.string().optional(),
       mediaUrl: z.string().optional(),
       sourceUrl: z.string().optional(),
+      localVideo: z.string().optional(),
+      remakeStatus: z.enum(["todo", "done"]).optional(),
       needsRef: z.boolean().optional(),
       update: z.boolean().optional(),
     },
@@ -1518,11 +1834,14 @@ server.registerTool(
     if (args.notes) cmdArgs.push("--notes", args.notes.trim());
     if (args.mediaUrl) cmdArgs.push("--media-url", args.mediaUrl.trim());
     if (args.sourceUrl) cmdArgs.push("--source-url", args.sourceUrl.trim());
+    if (args.localVideo) cmdArgs.push("--local-video", args.localVideo.trim());
+    if (args.remakeStatus) cmdArgs.push("--remake-status", args.remakeStatus);
     if (typeof args.needsRef === "boolean") cmdArgs.push("--needs-ref", args.needsRef ? "true" : "false");
     if (args.update) cmdArgs.push("--update");
 
     try {
       const { stdout, stderr } = await execFileAsync("python3", cmdArgs, { timeout: 60000 });
+      invalidateGalleryCache();
       const meta = getStudioMeta();
       return {
         content: [{ type: "text", text: (stdout || "已保存自建灵感").trim() }],
@@ -1555,7 +1874,7 @@ server.registerTool(
     _meta: { ui: { visibility: ["app"] } },
   },
   async ({ syncUpstream = false, message } = {}) => {
-    const repoDir = (process.env.AI_GALLERY_REPO_DIR || "").trim();
+    const repoDir = resolvePagesRepoDir();
     const hasPagesRepo = Boolean(repoDir && fs.existsSync(repoDir));
     const cmdArgs = hasPagesRepo
       ? [
@@ -1569,6 +1888,7 @@ server.registerTool(
       : (syncUpstream ? [SYNC_PY] : [SYNC_PY, "--rebuild-only"]);
     try {
       const { stdout, stderr } = await execFileAsync("python3", cmdArgs, { timeout: 120000 });
+      invalidateGalleryCache();
       const index = getGalleryIndex();
       return {
         content: [
@@ -1594,6 +1914,31 @@ server.registerTool(
         content: [{ type: "text", text: `发布失败：${err.stderr || err.message}` }],
       };
     }
+  },
+);
+
+server.registerTool(
+  "app_check_plugin_update",
+  {
+    title: "Check and pull plugin updates from GitHub (app only)",
+    description: "Safely checks juzi1234566/ai-creator-kit and runs git pull --ff-only when tracked files are clean.",
+    inputSchema: {
+      force: z.boolean().optional(),
+    },
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async ({ force = true } = {}) => {
+    const res = await checkAndPullPluginUpdate({ force, pluginRoot: PLUGIN_ROOT });
+    pluginUpdateState = res;
+    if (res.status === "updated") {
+      invalidateGalleryCache();
+    }
+    const effective = await resolveEffectiveUpdateState();
+    return {
+      isError: !effective.ok && effective.status === "error",
+      content: [{ type: "text", text: effective.summary }],
+      structuredContent: effective,
+    };
   },
 );
 
@@ -1666,30 +2011,13 @@ server.registerTool(
         } catch {}
       }
     } catch {}
+    CACHED_VIDEO_SET.clear();
+    CACHE_VER += 1;
+    invalidateGalleryCache();
     const stats = getCacheStats();
     return {
       content: [{ type: "text", text: `已清理 ${removed} 个缓存文件，释放 ${Math.round((freedBytes / 1048576) * 10) / 10} MB。` }],
       structuredContent: { ok: true, removed, freedMb: Math.round((freedBytes / 1048576) * 10) / 10, ...stats },
-    };
-  },
-);
-
-server.registerTool(
-  "app_check_plugin_update",
-  {
-    title: "Check and pull plugin updates from GitHub (app only)",
-    description: "Safely checks juzi1234566/ai-creator-kit and runs git pull --ff-only when clean and behind.",
-    inputSchema: {
-      force: z.boolean().optional(),
-    },
-    _meta: { ui: { visibility: ["app"] } },
-  },
-  async ({ force = true } = {}) => {
-    const res = await checkAndPullPluginUpdate({ force });
-    return {
-      isError: !res.ok && res.status === "error",
-      content: [{ type: "text", text: res.summary }],
-      structuredContent: res,
     };
   },
 );
@@ -1863,7 +2191,7 @@ server.registerTool(
       id: z.string().min(1),
       slug: z.string().min(1),
       title: z.string().min(1),
-      kind: z.enum(["video", "image", "guide"]),
+      kind: z.enum(["video", "image", "remake", "guide"]),
       ratio: z.string().optional(),
       model: z.string().optional(),
       tags: z.string().optional(),
@@ -1872,6 +2200,8 @@ server.registerTool(
       mediaUrl: z.string().optional(),
       sourceUrl: z.string().optional(),
       thumbUrl: z.string().optional(),
+      localVideo: z.string().optional(),
+      remakeStatus: z.enum(["todo", "done"]).optional(),
       needsRef: z.boolean().optional(),
     },
     _meta: { ui: { visibility: ["app"] } },
@@ -1904,6 +2234,11 @@ server.registerTool(
         } catch {}
       }
 
+      let localVideoPath = args.localVideo ? args.localVideo.trim() : "";
+      if (args.kind === "remake" && !localVideoPath && args.sourceUrl && /douyin\.com/i.test(args.sourceUrl)) {
+        localVideoPath = await downloadDouyinVideoToLocal(args.sourceUrl.trim(), safeSlug);
+      }
+
       const cmdArgs = [
         ADD_CUSTOM_PY,
         "--slug", safeSlug,
@@ -1918,10 +2253,13 @@ server.registerTool(
       if (args.notes) cmdArgs.push("--notes", args.notes.trim());
       if (args.mediaUrl) cmdArgs.push("--media-url", args.mediaUrl.trim());
       if (args.sourceUrl) cmdArgs.push("--source-url", args.sourceUrl.trim());
+      if (localVideoPath) cmdArgs.push("--local-video", localVideoPath);
+      if (args.remakeStatus) cmdArgs.push("--remake-status", args.remakeStatus);
       if (typeof args.needsRef === "boolean") cmdArgs.push("--needs-ref", args.needsRef ? "true" : "false");
       if (tmpThumb) cmdArgs.push("--thumb", tmpThumb);
 
       const { stdout } = await execFileAsync("python3", cmdArgs, { timeout: 60000 });
+      invalidateGalleryCache();
 
       const cfg = readInboxConfig();
       if (cfg.configured) {
@@ -2021,10 +2359,19 @@ server.registerTool(
 const transport = new StdioServerTransport();
 await server.connect(transport);
 
-// Non-blocking background update check (throttled to 15 min, clean git clone installs only)
-const startupUpdateTimer = setTimeout(() => {
-  checkAndPullPluginUpdate({ force: false }).catch(() => {});
-}, 2500);
-if (typeof startupUpdateTimer.unref === "function") {
-  startupUpdateTimer.unref();
-}
+getGitHeadSha(PLUGIN_ROOT).then((sha) => {
+  serverBootHead = sha;
+}).catch(() => {});
+
+const runBgUpdateCheck = () => {
+  checkAndPullPluginUpdate({ force: false, pluginRoot: PLUGIN_ROOT })
+    .then((res) => {
+      pluginUpdateState = res;
+      if (res.status === "updated") invalidateGalleryCache();
+    })
+    .catch(() => {});
+};
+const startupUpdateTimer = setTimeout(runBgUpdateCheck, 2000);
+if (typeof startupUpdateTimer.unref === "function") startupUpdateTimer.unref();
+const periodicUpdateTimer = setInterval(runBgUpdateCheck, PERIODIC_UPDATE_MS);
+if (typeof periodicUpdateTimer.unref === "function") periodicUpdateTimer.unref();
